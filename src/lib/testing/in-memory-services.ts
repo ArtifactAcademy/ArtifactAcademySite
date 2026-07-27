@@ -62,6 +62,7 @@ declare global {
 export const testStorageKey = 'artifact-academy-test-repository-v2'
 export const testVerificationCode = '123456'
 const bootcampId = 'ai-creator-bootcamp'
+const aiAdStudioId = 'ai-ad-studio'
 const workflowCourseId = 'artifact-workflows-lab'
 const initialTimestamp = '2026-07-01T12:00:00.000Z'
 
@@ -100,7 +101,7 @@ function student(id: string, email: string, fullName: string, enrollments: Cours
     user: { id, email },
     profile: profile(id, fullName, role, accountStatus),
     enrollments,
-    learning: { [bootcampId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() },
+    learning: { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() },
   }
 }
 
@@ -145,6 +146,16 @@ export function createInitialTestStore(): TestStore {
         enrollmentMode: 'open',
         contentKey: workflowCourseId,
         contentVersion: 'test-1',
+        sortOrder: 20,
+        createdAt: initialTimestamp,
+        updatedAt: initialTimestamp,
+      },
+      {
+        id: aiAdStudioId,
+        status: 'draft',
+        enrollmentMode: 'admin',
+        contentKey: aiAdStudioId,
+        contentVersion: '0.1.0',
         sortOrder: 20,
         createdAt: initialTimestamp,
         updatedAt: initialTimestamp,
@@ -231,7 +242,7 @@ export function createInMemoryAppServices(): AppServices {
           next.profile.fullName = store.pendingAuth.fullName?.trim() || email.split('@')[0] || 'Student'
           next.profile.onboardingCompletedAt = null
           next.enrollments = []
-          next.learning = { [bootcampId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+          next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
           store.currentUserKey = 'registered'
         }
         store.pendingAuth = null
@@ -259,7 +270,13 @@ export function createInMemoryAppServices(): AppServices {
         persist()
         return Promise.resolve(structuredClone(current.profile))
       },
-      listCourses() { return Promise.resolve(structuredClone(store.courses)) },
+      listCourses() {
+        const current = currentStudent()
+        const visible = current.profile.role === 'admin'
+          ? store.courses
+          : store.courses.filter((course) => course.status === 'published')
+        return Promise.resolve(structuredClone(visible))
+      },
       listEnrollments() { return Promise.resolve(structuredClone(currentStudent().enrollments)) },
       selfEnroll(courseId) {
         const current = currentStudent()

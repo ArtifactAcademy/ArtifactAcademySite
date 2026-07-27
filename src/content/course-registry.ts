@@ -39,6 +39,24 @@ const productionRegistry = {
       return learningCourse
     },
   },
+  'ai-ad-studio': {
+    id: 'ai-ad-studio',
+    title: 'AI Ad Studio: Invent a Product, Build Its World, Launch It',
+    shortDescription: 'Develop one fictional product through a playful, beginner-friendly visual advertising studio.',
+    artwork: {
+      accent: 'clay',
+      eyebrow: 'Eight-session studio course · Draft',
+      motif: 'workbench',
+    },
+    route: {
+      appPath: '/app/courses/ai-ad-studio',
+      learningPath: '/learn/ai-ad-studio',
+    },
+    async loadContent() {
+      const { learningCourse } = await import('./ai-ad-studio/course')
+      return learningCourse
+    },
+  },
 } satisfies Record<string, CourseRegistryEntry>
 
 export type ProductionCourseId = keyof typeof productionRegistry

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Settings2 } from 'lucide-react'
+import { ArrowRight, Eye, Settings2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -7,6 +7,7 @@ import { ConfirmationDialog } from '../../components/ui/confirmation-dialog'
 import { FeedbackBanner } from '../../components/ui/feedback-banner'
 import { StatusBadge } from '../../components/ui/status-badge'
 import { ModalFrame } from '../../components/ui/modal-frame'
+import { getCourseRegistryEntry } from '../../content/course-registry'
 import type { AdminCourse, CourseAccessUpdate, CourseStatus, EnrollmentMode } from '../../lib/services/admin-types'
 import { AdminPageHeader } from '../../components/admin/admin-page-header'
 import { courseDisplayName, formatAdminDate, humanize } from '../admin-format'
@@ -51,7 +52,7 @@ export function AdminCoursesPage() {
       <div className="space-y-3">
         {courses.map((course) => (
           <Card className="p-4 sm:p-5" key={course.id}>
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] lg:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold">{courseDisplayName(course.id)}</h2>
@@ -61,6 +62,11 @@ export function AdminCoursesPage() {
                 <p className="mt-2 font-mono text-[10px] text-subtle">{course.id} · {course.contentKey}@{course.contentVersion}</p>
                 <p className="mt-2 text-xs text-muted">{course.activeEnrollmentCount} active enrollments · Updated {formatAdminDate(course.updatedAt)}</p>
               </div>
+              {getCourseRegistryEntry(course.id) ? (
+                <Link className="inline-flex h-8 items-center justify-center gap-2 rounded-control border border-border-strong bg-card-secondary px-3 text-xs font-semibold text-foreground hover:bg-elevated" to={`/admin/courses/${course.id}/preview`}><Eye aria-hidden="true" className="size-4" /> Preview</Link>
+              ) : (
+                <span className="px-3 text-center text-[10px] text-subtle">Content not registered</span>
+              )}
               <Button onClick={() => beginEdit(course)} size="sm" variant="secondary"><Settings2 aria-hidden="true" className="size-4" /> Edit access</Button>
               <Link className="inline-flex h-8 items-center justify-center gap-2 rounded-control px-3 text-xs font-semibold text-muted hover:bg-card-secondary hover:text-foreground" to={`/admin/courses/${course.id}`}>Roster <ArrowRight aria-hidden="true" className="size-4" /></Link>
             </div>

@@ -7,7 +7,7 @@ interface TestHarness {
   signInAs: (user: TestUser) => void
   signOut: () => void
   seedProgress: (user: TestUser, progress: { completedItemIds?: string[]; completedLabIds?: string[] }, courseId?: string) => void
-  seedSubmission: (user: TestUser, assignmentId: string, submission: { status: 'submitted' | 'needs-revision' | 'approved'; liveUrl: string; sourceUrl: string; note: string; feedback?: string }, courseId?: string) => void
+  seedSubmission: (user: TestUser, assignmentId: string, submission: { status: 'submitted' | 'needs-revision' | 'approved'; imageUrl: string; videoUrl: string; projectUrl: string; sourceUrl: string; note: string; feedback?: string }, courseId?: string) => void
   setAccountStatus: (user: TestUser, status: 'active' | 'suspended') => void
   setCourseStatus: (courseId: string, status: 'draft' | 'published' | 'archived') => void
   setOnboardingResult: (result: 'success' | 'server-error') => void
@@ -17,13 +17,16 @@ interface TestHarness {
     profile: { fullName: string; accountStatus: 'active' | 'suspended'; onboardingCompletedAt: string | null }
     enrollments: Array<{ courseId: string; status: 'active' | 'inactive' | 'completed' }>
     progress: { completedItemIds: string[]; completedLabIds: string[] }
-    submissions: Record<string, { status: 'submitted' | 'needs-revision' | 'approved'; liveUrl: string; sourceUrl: string; note: string; feedback?: string }>
+    submissions: Record<string, { status: 'submitted' | 'needs-revision' | 'approved'; imageUrl: string; videoUrl: string; projectUrl: string; sourceUrl: string; note: string; feedback?: string }>
   }
 }
 
 declare global { interface Window { __ARTIFACT_ACADEMY_TEST__: TestHarness } }
 
 const courseId = 'ai-creator-bootcamp'
+const aiAdStudioId = 'ai-ad-studio'
+const aiAdStudioFirstItemId = 'ai-ad-studio-session-01-lesson-01'
+const workflowCourseId = 'artifact-workflows-lab'
 const coursePath = `/learn/${courseId}`
 const firstLessonId = 'how-context-shapes-an-output'
 const labLessonId = 'context-window-packing'
@@ -308,6 +311,19 @@ test('course detail exposes progress, next action, and typed curriculum', async 
   await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
 })
 
+test('draft registered courses stay invisible and inaccessible to ordinary students', async ({ page }) => {
+  await signInAs(page, 'enrolled')
+  await page.goto('/app')
+  await expect(page.getByRole('heading', { name: 'AI Ad Studio: Invent a Product, Build Its World, Launch It' })).toHaveCount(0)
+
+  await page.goto(`/app/courses/${aiAdStudioId}`)
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+
+  await page.goto(`/learn/${aiAdStudioId}/${aiAdStudioFirstItemId}`)
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByText('Lesson 1 — curriculum pending')).toHaveCount(0)
+})
+
 test('profile updates persist and expose controlled role and account status', async ({ page }) => {
   await signInAs(page)
   await page.goto('/app/profile')
@@ -385,10 +401,16 @@ test('artifact submission creation and revision persist', async ({ page }) => {
   await page.getByLabel('Note for your instructor').fill('Please review the context handoff.')
   await page.getByRole('button', { name: 'Submit artifact' }).click()
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
+  expect((await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled'))).submissions['foundations-artifact']).toEqual(expect.objectContaining({
+    imageUrl: '',
+    videoUrl: '',
+    projectUrl: 'https://example.com/workflow',
+    sourceUrl: 'https://github.com/example/workflow',
+  }))
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
 
-  await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'needs-revision', liveUrl: 'https://example.com/original', sourceUrl: 'https://github.com/example/original', note: 'Original', feedback: 'Make the handoff explicit.' }), assignmentId)
+  await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'needs-revision', imageUrl: '', videoUrl: '', projectUrl: 'https://example.com/original', sourceUrl: 'https://github.com/example/original', note: 'Original', feedback: 'Make the handoff explicit.' }), assignmentId)
   await page.reload()
   await expect(page.getByText('Make the handoff explicit.')).toBeVisible()
   await page.getByLabel('Live artifact URL').fill('https://example.com/revised')
@@ -396,11 +418,35 @@ test('artifact submission creation and revision persist', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
 })
 
+test('a visual course can submit flexible externally hosted deliverables', async ({ page }) => {
+  await signInAs(page, 'multi-course')
+  await page.evaluate((nextCourseId) => window.__ARTIFACT_ACADEMY_TEST__.seedProgress(
+    'multi-course',
+    { completedItemIds: ['workflow-intake', 'workflow-handoff'] },
+    nextCourseId,
+  ), workflowCourseId)
+  await page.goto(`/learn/${workflowCourseId}/workflow-artifact`)
+  await page.getByLabel('Image URL').fill('https://example.com/product-world.png')
+  await page.getByLabel('Video URL').fill('https://example.com/product-launch.mp4')
+  await page.getByLabel('Note for your instructor').fill('Please review the visual continuity.')
+  await page.getByRole('button', { name: 'Submit artifact' }).click()
+  await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
+
+  const submission = (await page.evaluate((nextCourseId) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('multi-course', nextCourseId), workflowCourseId)).submissions['workflow-artifact']
+  expect(submission).toEqual(expect.objectContaining({
+    imageUrl: 'https://example.com/product-world.png',
+    videoUrl: 'https://example.com/product-launch.mp4',
+    projectUrl: '',
+    sourceUrl: '',
+    note: 'Please review the visual continuity.',
+  }))
+})
+
 test('approved submissions gate artifact completion and show private feedback', async ({ page }) => {
   await signInAs(page)
   await page.evaluate(({ first, labLesson, assignment }) => {
     window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', liveUrl: 'https://example.com/approved', sourceUrl: 'https://github.com/example/approved', note: 'Ready.', feedback: 'Approved. The handoff is clear.' })
+    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', imageUrl: '', videoUrl: '', projectUrl: 'https://example.com/approved', sourceUrl: 'https://github.com/example/approved', note: 'Ready.', feedback: 'Approved. The handoff is clear.' })
   }, { first: firstLessonId, labLesson: labLessonId, assignment: assignmentId })
   await page.goto(itemPath(assignmentId))
   await expect(page.getByRole('heading', { name: 'Artifact approved' })).toBeVisible()
@@ -412,7 +458,7 @@ test('switching students never exposes another student progress or submission', 
   await signInAs(page)
   await page.evaluate(({ first, labLesson, assignment }) => {
     window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', liveUrl: 'https://example.com/private', sourceUrl: 'https://github.com/example/private', note: 'Student A only.', feedback: 'Private feedback.' })
+    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', imageUrl: '', videoUrl: '', projectUrl: 'https://example.com/private', sourceUrl: 'https://github.com/example/private', note: 'Student A only.', feedback: 'Private feedback.' })
     window.__ARTIFACT_ACADEMY_TEST__.signInAs('student-b')
   }, { first: firstLessonId, labLesson: labLessonId, assignment: assignmentId })
   await page.goto(coursePath)
@@ -472,11 +518,34 @@ test('administrator routes reject students and suspended administrators', async 
   await expect(page.getByRole('heading', { name: 'Users' })).toHaveCount(0)
 })
 
+test('an administrator can resolve and preview a draft registered course without creating learning state', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.goto('/admin/courses')
+  const courseHeading = page.getByRole('heading', { name: 'AI Ad Studio: Invent a Product, Build Its World, Launch It' })
+  const courseCard = courseHeading.locator('..').locator('..').locator('..')
+  await expect(courseHeading).toBeVisible()
+  await courseCard.getByRole('link', { name: 'Preview' }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/admin/courses/${aiAdStudioId}/preview$`))
+  await expect(page.getByRole('heading', { level: 1, name: 'AI Ad Studio: Invent a Product, Build Its World, Launch It' })).toBeVisible()
+  await expect(page.getByText(/Administrator preview mode is read-only/i)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Curriculum not authored' })).toBeVisible()
+  await expect(page.getByText('Session 8', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /complete|submit/i })).toHaveCount(0)
+
+  const snapshot = await page.evaluate((nextCourseId) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('admin', nextCourseId), aiAdStudioId)
+  expect(snapshot.progress.completedItemIds).toEqual([])
+  expect(snapshot.progress.completedLabIds).toEqual([])
+  expect(snapshot.submissions).toEqual({})
+})
+
 test('an active instructor can review submissions without gaining administrator access', async ({ page }) => {
   await signInAs(page, 'instructor')
   await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
     status: 'submitted',
-    liveUrl: 'https://example.com/artifact',
+    imageUrl: '',
+    videoUrl: '',
+    projectUrl: 'https://example.com/artifact',
     sourceUrl: 'https://github.com/example/artifact',
     note: 'Ready for instructor review.',
   }), assignmentId)
@@ -569,7 +638,9 @@ test('administrator can review a submitted artifact without exposing unsafe link
   await signInAs(page, 'admin')
   await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
     status: 'submitted',
-    liveUrl: 'javascript:alert(1)',
+    imageUrl: '',
+    videoUrl: '',
+    projectUrl: 'javascript:alert(1)',
     sourceUrl: 'https://github.com/example/artifact',
     note: 'Ready for an administrator review.',
   }), assignmentId)
@@ -577,7 +648,7 @@ test('administrator can review a submitted artifact without exposing unsafe link
   const submissionRow = page.getByRole('row').filter({ hasText: 'Jordan Diaz' })
   await submissionRow.getByRole('button', { name: 'Review' }).click()
   const dialog = page.getByRole('dialog', { name: "Review Jordan Diaz's submission" })
-  await expect(dialog.getByText('Live artifact unavailable')).toBeVisible()
+  await expect(dialog.getByText('Project unavailable')).toBeVisible()
   await dialog.getByLabel('Decision').selectOption('approved')
   await dialog.getByLabel('Feedback').fill('Approved. Clear and reusable.')
   await dialog.getByRole('button', { name: 'Save review' }).click()

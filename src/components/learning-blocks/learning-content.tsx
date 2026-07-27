@@ -17,6 +17,7 @@ interface LearningContentProps {
   submission: LearningSubmission | undefined
   onLabComplete: (blockId: string) => Promise<void>
   onSubmit: (submission: LearningSubmission) => Promise<void>
+  preview?: boolean
   savingLabId?: string | undefined
   submitting?: boolean
 }
@@ -27,6 +28,7 @@ export function LearningContent({
   submission,
   onLabComplete,
   onSubmit,
+  preview = false,
   savingLabId,
   submitting = false,
 }: LearningContentProps) {
@@ -59,7 +61,7 @@ export function LearningContent({
           </div>
         )
       case 'artifact-assignment':
-        return <ArtifactSubmission assignment={block.assignment} key={block.id} onSubmit={onSubmit} submission={submission} submitting={submitting} />
+        return <ArtifactSubmission assignment={block.assignment} key={block.id} onSubmit={onSubmit} preview={preview} submission={submission} submitting={submitting} />
     }
   })
 }

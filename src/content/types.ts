@@ -2,6 +2,7 @@ import type { VideoStatus } from '../lib/types'
 
 export type LearningItemState = 'completed' | 'current' | 'locked'
 export type SubmissionStatus = 'submitted' | 'needs-revision' | 'approved'
+export type SubmissionFieldId = 'imageUrl' | 'videoUrl' | 'projectUrl' | 'sourceUrl' | 'note'
 
 export interface LearningResource {
   id: string
@@ -12,16 +13,24 @@ export interface LearningResource {
 
 export interface LearningSubmission {
   status: SubmissionStatus
-  liveUrl: string
+  imageUrl: string
+  videoUrl: string
+  projectUrl: string
   sourceUrl: string
   note: string
   feedback?: string
+}
+
+export interface LearningSubmissionField {
+  id: SubmissionFieldId
+  required?: boolean
 }
 
 export interface LearningAssignment {
   title: string
   description: string
   deliverables: string[]
+  submissionFields?: readonly LearningSubmissionField[]
 }
 
 interface ContentBlockBase {

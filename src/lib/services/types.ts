@@ -77,7 +77,9 @@ export interface StudentCourseState {
 }
 
 export interface SubmissionInput {
-  liveUrl: string
+  imageUrl: string
+  videoUrl: string
+  projectUrl: string
   sourceUrl: string
   note: string
 }

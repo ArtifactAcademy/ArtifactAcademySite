@@ -2,7 +2,7 @@
 
 Artifact Academy is a multi-course learning product built around a focused lesson workspace. Public registration creates an account; course enrollment is a separate access decision. Students can be enrolled in zero, one, or several courses, while administrators manage users, access configuration, enrollments, and review operations through a secured console.
 
-AI Creator Bootcamp remains the flagship course. Its eight sessions, lesson bodies, labs, and assignments stay typed and version-controlled in this repository—Supabase stores access configuration and student state, not curriculum content.
+AI Creator Bootcamp remains the flagship course. Its eight sessions, lesson bodies, labs, and assignments stay typed and version-controlled in this repository—Supabase stores access configuration and student state, not curriculum content. AI Ad Studio is registered as a draft with typed session scaffolds and remains unavailable to students until its curriculum is complete and explicitly published.
 
 ## Stack
 
@@ -55,6 +55,7 @@ Administrator and review application:
 - `/admin` — operational overview and recent privileged actions
 - `/admin/users` — user search, roles, status, invitations, and enrollment inspection
 - `/admin/courses` and `/admin/courses/:courseId` — publishing/access configuration and rosters; never lesson editing
+- `/admin/courses/:courseId/preview/:itemId?` — administrator-only, read-only preview of registered typed content
 - `/admin/enrollments` — enrollment operations
 - `/admin/submissions` — active instructor/admin review workflow; instructors receive review-only navigation
 
@@ -75,7 +76,7 @@ An account may have no enrollments. AI Creator Bootcamp initially uses `admin` e
 
 ## Content, services, and persistence
 
-`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. AI Creator Bootcamp content remains under `src/content/ai-creator-bootcamp`, with exactly two lessons and one artifact assignment in each of eight sessions.
+`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. AI Creator Bootcamp content remains under `src/content/ai-creator-bootcamp`, with exactly two lessons and one artifact assignment in each of eight sessions. AI Ad Studio architecture and authoring constraints live under `docs/courses/ai-ad-studio`; its typed content directory preserves the same session shape without publishing placeholder curriculum.
 
 Components consume mapped application types through service interfaces:
 
@@ -86,7 +87,7 @@ Components consume mapped application types through service interfaces:
 
 Raw Supabase records stay inside `src/lib/supabase`. Public marketing/legal routes remain renderable without Supabase configuration. No lesson CMS, payments, or application workflow is included.
 
-Supabase persists profiles, courses, enrollments, lesson progress, completed lab IDs, submissions, instructor feedback, interest signups, and the administrator audit trail. Every exposed table uses RLS. Administrative Auth API operations are isolated in the authenticated `admin-users` Edge Function; its service-role client is created only after the caller JWT has been validated and the caller is confirmed as an active administrator.
+Supabase persists profiles, courses, enrollments, lesson progress, completed lab IDs, submissions, instructor feedback, interest signups, and the administrator audit trail. Submission records may point to externally hosted images, videos, projects, source files, or contain notes; the product does not host uploads. Every exposed table uses RLS. Administrative Auth API operations are isolated in the authenticated `admin-users` Edge Function; its service-role client is created only after the caller JWT has been validated and the caller is confirmed as an active administrator.
 
 Administrator invitations return through `/login`, where the dedicated session boundary exchanges the Auth callback before entering `/app`. The function defaults to `https://theartifactacademy.com`; set its optional `PUBLIC_SITE_URL` Edge Function secret when deploying an intentional non-production environment.
 

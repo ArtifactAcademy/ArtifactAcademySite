@@ -18,8 +18,11 @@ interface ProgressRecord {
 
 interface SubmissionRecord {
   assignment_id: string
-  live_url: string
-  source_url: string
+  image_url: string | null
+  video_url: string | null
+  project_url: string | null
+  live_url: string | null
+  source_url: string | null
   note: string
   status: 'submitted' | 'needs_revision' | 'approved'
   feedback: string | null
@@ -32,8 +35,10 @@ function mapStatus(status: SubmissionRecord['status']): SubmissionStatus {
 function mapSubmission(record: SubmissionRecord): LearningSubmission {
   return {
     status: mapStatus(record.status),
-    liveUrl: record.live_url,
-    sourceUrl: record.source_url,
+    imageUrl: record.image_url ?? '',
+    videoUrl: record.video_url ?? '',
+    projectUrl: record.project_url ?? record.live_url ?? '',
+    sourceUrl: record.source_url ?? '',
     note: record.note,
     ...(record.feedback ? { feedback: record.feedback } : {}),
   }
@@ -80,7 +85,7 @@ export function createSupabaseLearningRepository(): LearningRepository {
             .eq('course_id', courseId),
           client
             .from('submissions')
-            .select('assignment_id, live_url, source_url, note, status, feedback')
+            .select('assignment_id, image_url, video_url, project_url, live_url, source_url, note, status, feedback')
             .eq('user_id', userId)
             .eq('course_id', courseId),
         ])
@@ -125,8 +130,11 @@ export function createSupabaseLearningRepository(): LearningRepository {
     ) {
       const userId = await requireUserId()
       const payload = {
-        live_url: submission.liveUrl,
-        source_url: submission.sourceUrl,
+        image_url: submission.imageUrl || null,
+        video_url: submission.videoUrl || null,
+        project_url: submission.projectUrl || null,
+        live_url: submission.projectUrl || null,
+        source_url: submission.sourceUrl || null,
         note: submission.note,
         status: 'submitted' as const,
       }
@@ -157,7 +165,7 @@ export function createSupabaseLearningRepository(): LearningRepository {
           })
 
       const { data, error } = await query
-        .select('assignment_id, live_url, source_url, note, status, feedback')
+        .select('assignment_id, image_url, video_url, project_url, live_url, source_url, note, status, feedback')
         .single()
 
       if (error) throw error

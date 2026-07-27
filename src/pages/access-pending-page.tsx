@@ -1,13 +1,12 @@
-import { Clock3, Crown, LogOut } from 'lucide-react'
+import { Clock3, LogOut } from 'lucide-react'
+import { ArtifactAcademyLogo } from '../components/brand/ArtifactAcademyLogo'
 import { Button } from '../components/ui/button'
 
 export function AccessPendingPage({ onSignOut }: { onSignOut: () => Promise<void> }) {
   return (
     <main className="grid min-h-screen place-items-center bg-page px-5 py-10 text-foreground">
       <div className="w-full max-w-lg rounded-card border border-border bg-card p-6 shadow-panel sm:p-8">
-        <span className="grid size-10 place-items-center rounded-control bg-primary text-primary-foreground">
-          <Crown aria-hidden="true" className="size-5" />
-        </span>
+        <ArtifactAcademyLogo size={40} />
         <div className="mt-6 flex items-center gap-2 text-clay">
           <Clock3 aria-hidden="true" className="size-4" />
           <p className="font-mono text-[10px] uppercase tracking-[0.12em]">Access pending</p>

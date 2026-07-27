@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Check, Crown, Mail } from 'lucide-react'
+import { ArrowRight, Check, Mail } from 'lucide-react'
 import { Navigate } from 'react-router'
 import { useAuth } from '../components/auth/use-auth'
+import { ArtifactAcademyLogo } from '../components/brand/ArtifactAcademyLogo'
 import { Button } from '../components/ui/button'
 import { useServices } from '../lib/services/use-services'
 
@@ -33,9 +34,7 @@ export function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-page px-5 py-10 text-foreground">
       <div className="w-full max-w-md rounded-card border border-border bg-card p-6 shadow-panel sm:p-8">
-        <span className="grid size-10 place-items-center rounded-control bg-primary text-primary-foreground">
-          <Crown aria-hidden="true" className="size-5" />
-        </span>
+        <ArtifactAcademyLogo size={40} />
         <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">Artifact Academy</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Sign in to keep learning.</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
@@ -98,9 +97,7 @@ export function AuthenticationLoading() {
       className="grid min-h-screen place-items-center bg-page px-5 text-foreground"
     >
       <div className="text-center">
-        <span className="mx-auto grid size-10 animate-pulse place-items-center rounded-control bg-primary text-primary-foreground motion-reduce:animate-none">
-          <Crown aria-hidden="true" className="size-5" />
-        </span>
+        <ArtifactAcademyLogo className="animate-pulse motion-reduce:animate-none" size={40} />
         <p className="mt-4 text-sm font-medium">Restoring your learning workspace…</p>
       </div>
     </main>

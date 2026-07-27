@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, Crown, LogOut, Menu } from 'lucide-react'
+import { ChevronDown, LogOut, Menu } from 'lucide-react'
 import { Link } from 'react-router'
 import type { StudentProfile } from '../../lib/services/types'
+import { ArtifactAcademyLogo } from '../brand/ArtifactAcademyLogo'
 import { ProgressBar } from '../ui/progress-bar'
 
 interface LearningTopBarProps {
@@ -37,9 +38,7 @@ export function LearningTopBar({
         </button>
 
         <Link className="flex min-w-0 items-center gap-2.5" to="/learn">
-          <span className="grid size-8 shrink-0 place-items-center rounded-control bg-primary text-primary-foreground">
-            <Crown aria-hidden="true" className="size-4" />
-          </span>
+          <ArtifactAcademyLogo decorative size={28} />
           <span className="truncate text-xs font-semibold tracking-tight sm:text-sm">Artifact Academy</span>
         </Link>
 

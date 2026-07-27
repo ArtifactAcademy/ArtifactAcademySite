@@ -1,6 +1,6 @@
-import { Crown } from 'lucide-react'
 import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { ArtifactAcademyLogo } from '../brand/ArtifactAcademyLogo'
 
 export function MarketingContainer({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12', className)} {...props} />
@@ -8,10 +8,8 @@ export function MarketingContainer({ className, ...props }: HTMLAttributes<HTMLD
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <span className={cn('grid place-items-center rounded-control bg-primary text-primary-foreground', compact ? 'size-7' : 'size-8')}>
-        <Crown aria-hidden="true" className={compact ? 'size-3.5' : 'size-4'} />
-      </span>
+    <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+      <ArtifactAcademyLogo decorative size={compact ? 28 : 32} />
       <span className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-sm' : 'text-[15px]')}>
         Artifact Academy
       </span>

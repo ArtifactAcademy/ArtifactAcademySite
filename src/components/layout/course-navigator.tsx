@@ -3,7 +3,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Crown,
   FileCheck2,
   LockKeyhole,
   Play,
@@ -13,6 +12,7 @@ import { NavLink } from 'react-router'
 import { getLearningItemState, learningCourse } from '../../content/course-content'
 import type { LearningItem } from '../../content/types'
 import { cn } from '../../lib/cn'
+import { ArtifactAcademyLogo } from '../brand/ArtifactAcademyLogo'
 import { ProgressBar } from '../ui/progress-bar'
 
 interface CourseNavigatorProps {
@@ -243,7 +243,7 @@ export function CourseNavigator(props: CourseNavigatorProps) {
               </button>
             </div>
             <div className="flex items-center gap-2 border-b border-border px-4 py-4 pr-14">
-              <span className="grid size-7 place-items-center rounded-control bg-primary text-primary-foreground"><Crown aria-hidden="true" className="size-3.5" /></span>
+              <ArtifactAcademyLogo decorative size={28} />
               <span className="text-xs font-semibold">Artifact Academy</span>
             </div>
             <div className="h-[calc(100%-3.75rem)]">

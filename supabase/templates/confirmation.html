@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Confirm your Artifact Academy email</title>
+    <title>Your Artifact Academy registration code</title>
   </head>
   <body style="margin:0;background:#f3efe7;color:#171719;font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3efe7;">
@@ -24,19 +24,9 @@
               <td style="padding:44px 32px 36px;">
                 <p style="margin:0 0 16px;color:#3f7656;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;">One last step</p>
                 <h1 style="margin:0;color:#171719;font-size:36px;line-height:1.05;letter-spacing:-1.4px;">Confirm your email address.</h1>
-                <p style="margin:22px 0 0;color:#67636a;font-size:16px;line-height:1.65;">Confirm {{ .Email }} to finish setting up your Artifact Academy account and securely access your learning workspace.</p>
-                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:30px 0 24px;">
-                  <tr>
-                    <td align="center" style="border-radius:10px;background:#171719;">
-                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 24px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;">Confirm email address</a>
-                    </td>
-                  </tr>
-                </table>
-                <p style="margin:0;color:#77727a;font-size:13px;line-height:1.6;">If you did not create an Artifact Academy account, no action is needed.</p>
-                <div style="margin-top:30px;padding-top:24px;border-top:1px solid #e8e2d8;">
-                  <p style="margin:0 0 8px;color:#77727a;font-size:12px;line-height:1.5;">If the button does not work, copy and paste this link into your browser:</p>
-                  <p style="margin:0;word-break:break-all;color:#5c3b92;font-size:12px;line-height:1.5;"><a href="{{ .ConfirmationURL }}" style="color:#5c3b92;">{{ .ConfirmationURL }}</a></p>
-                </div>
+                <p style="margin:22px 0 0;color:#67636a;font-size:16px;line-height:1.65;">Enter this six-digit code in the browser to confirm {{ .Email }} and finish setting up your account:</p>
+                <p style="margin:30px 0 24px;padding:18px 24px;border:1px solid #ded8ce;border-radius:10px;background:#f7f4ee;color:#171719;font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:700;letter-spacing:10px;text-align:center;">{{ .Token }}</p>
+                <p style="margin:0;color:#77727a;font-size:13px;line-height:1.6;">This one-time code expires shortly and can be used only once. If you did not create an Artifact Academy account, no action is needed.</p>
               </td>
             </tr>
             <tr>

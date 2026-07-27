@@ -1,5 +1,3 @@
-import { learningCourse } from './ai-creator-bootcamp/course'
-
 export const marketingOutcomes = [
   { value: '8 sessions', detail: 'Instructor-led, project-based' },
   { value: 'Real artifacts', detail: 'Deployed and reviewed, not quizzes' },
@@ -39,11 +37,22 @@ const curriculumDescriptions = [
   'Bring everything together in an end-to-end final project.',
 ] as const
 
-export const marketingCurriculum = learningCourse.sessions.map((session, index) => ({
-  number: session.number,
-  title: session.title,
+const curriculumTitles = [
+  'Foundations of AI creation',
+  'Prompt patterns',
+  'Working with references',
+  'Building with components',
+  'Brand systems',
+  'Motion and interaction',
+  'Shipping and deployment',
+  'Capstone artifact',
+] as const
+
+export const marketingCurriculum = curriculumTitles.map((title, index) => ({
+  number: index + 1,
+  title,
   description: curriculumDescriptions[index] ?? '',
-  badge: index === 0 ? 'Warm-up' : index === learningCourse.sessions.length - 1 ? 'Capstone' : 'Artifact',
+  badge: index === 0 ? 'Warm-up' : index === curriculumTitles.length - 1 ? 'Capstone' : 'Artifact',
 }))
 
 export interface MarketingSocialLink {

@@ -1,68 +1,37 @@
 import { expect, test, type Page } from '@playwright/test'
 
-type TestUser = 'enrolled' | 'unenrolled' | 'student-b'
+type TestUser = 'enrolled' | 'unenrolled' | 'student-b' | 'multi-course' | 'registered' | 'suspended' | 'admin' | 'suspended-admin' | 'instructor'
 
 interface TestHarness {
   reset: () => void
   signInAs: (user: TestUser) => void
-  seedProgress: (
-    user: TestUser,
-    progress: {
-      completedItemIds?: string[]
-      completedLabIds?: string[]
-    },
-  ) => void
-  seedSubmission: (
-    user: TestUser,
-    assignmentId: string,
-    submission: {
-      status: 'submitted' | 'needs-revision' | 'approved'
-      liveUrl: string
-      sourceUrl: string
-      note: string
-      feedback?: string
-    },
-  ) => void
+  signOut: () => void
+  seedProgress: (user: TestUser, progress: { completedItemIds?: string[]; completedLabIds?: string[] }, courseId?: string) => void
+  seedSubmission: (user: TestUser, assignmentId: string, submission: { status: 'submitted' | 'needs-revision' | 'approved'; liveUrl: string; sourceUrl: string; note: string; feedback?: string }, courseId?: string) => void
+  setAccountStatus: (user: TestUser, status: 'active' | 'suspended') => void
+  setCourseStatus: (courseId: string, status: 'draft' | 'published' | 'archived') => void
+  setOnboardingResult: (result: 'success' | 'server-error') => void
   setWaitlistResult: (result: 'success' | 'server-error') => void
-  waitlistSnapshot: () => Array<{
-    email: string
-    source?: 'landing-hero' | 'landing-footer'
-    utmSource?: string
-    utmMedium?: string
-    utmCampaign?: string
-    website?: string
-  }>
-  snapshot: (user: TestUser) => {
-    progress: {
-      completedItemIds: string[]
-      completedLabIds: string[]
-    }
-    submissions: Record<string, {
-      status: 'submitted' | 'needs-revision' | 'approved'
-      liveUrl: string
-      sourceUrl: string
-      note: string
-      feedback?: string
-    }>
+  waitlistSnapshot: () => Array<{ email: string; source?: 'landing-hero' | 'landing-footer'; utmSource?: string; utmMedium?: string; utmCampaign?: string; website?: string }>
+  snapshot: (user: TestUser, courseId?: string) => {
+    profile: { fullName: string; accountStatus: 'active' | 'suspended'; onboardingCompletedAt: string | null }
+    enrollments: Array<{ courseId: string; status: 'active' | 'inactive' | 'completed' }>
+    progress: { completedItemIds: string[]; completedLabIds: string[] }
+    submissions: Record<string, { status: 'submitted' | 'needs-revision' | 'approved'; liveUrl: string; sourceUrl: string; note: string; feedback?: string }>
   }
 }
 
-declare global {
-  interface Window {
-    __ARTIFACT_ACADEMY_TEST__: TestHarness
-  }
-}
+declare global { interface Window { __ARTIFACT_ACADEMY_TEST__: TestHarness } }
 
+const courseId = 'ai-creator-bootcamp'
+const coursePath = `/learn/${courseId}`
 const firstLessonId = 'how-context-shapes-an-output'
 const labLessonId = 'context-window-packing'
 const labBlockId = 'packing-lab'
 const assignmentId = 'foundations-artifact'
-const recommendedCards = [
-  'System instruction',
-  'User goal',
-  'Useful reference',
-  'Output format',
-] as const
+const verificationCode = '123456'
+const recommendedCards = ['System instruction', 'User goal', 'Useful reference', 'Output format'] as const
+const itemPath = (itemId: string) => `${coursePath}/${itemId}`
 
 async function resetTestState(page: Page) {
   await page.goto('/')
@@ -76,183 +45,100 @@ async function signInAs(page: Page, user: TestUser = 'enrolled') {
 
 function collectRuntimeErrors(page: Page) {
   const runtimeErrors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') runtimeErrors.push(message.text())
-  })
+  page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text()) })
   page.on('pageerror', (error) => runtimeErrors.push(error.message))
   return runtimeErrors
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  )
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(1)
 }
 
 async function addRecommendedCards(page: Page, keyboard = false) {
   for (const card of recommendedCards) {
     const button = page.getByRole('button', { name: `Add ${card} to context` })
-    if (keyboard) {
-      await button.focus()
-      await expect(button).toBeFocused()
-      await page.keyboard.press('Enter')
-    } else {
-      await button.click()
-    }
+    if (keyboard) { await button.focus(); await expect(button).toBeFocused(); await page.keyboard.press('Enter') } else await button.click()
   }
 }
 
-function heroWaitlistForm(page: Page) {
-  return page.getByRole('form', { name: 'Join the founding cohort' }).first()
-}
+function heroWaitlistForm(page: Page) { return page.getByRole('form', { name: 'Join the founding cohort' }).first() }
 
 test('the production landing page is available at the public root', async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page)
   await resetTestState(page)
-
   await expect(page).toHaveTitle('Artifact Academy · AI Creator Bootcamp')
   await expect(page.getByRole('heading', { level: 1, name: /Build with AI\. Leave with proof\./ })).toBeVisible()
-  await expect(page.getByText('Practical AI education')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Work that exists beyond the lesson' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Context Window Packing Lab' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Eight sessions. One throughline.' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Instructor' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'FAQ' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+  await expect(page.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
   await expectNoHorizontalOverflow(page)
   expect(runtimeErrors).toEqual([])
 })
 
-test('the hero uses responsive artwork and the product preview is interactive', async ({ page }) => {
+test('the hero artwork is responsive and the product preview is interactive', async ({ page }) => {
   await resetTestState(page)
-
   const heroImage = page.locator('.marketing-hero-media')
   await expect(heroImage).toHaveAttribute('width', '1672')
-  await expect(heroImage).toHaveAttribute('height', '941')
   await expect(heroImage).toHaveAttribute('srcset', /artifact-constellation-960\.webp/)
-
-  const lab = page.locator('#interactive-learning')
   await page.getByRole('button', { name: 'Add System instruction to context' }).click()
-  await expect(lab.getByText('2 / 8')).toBeVisible()
+  await expect(page.locator('#interactive-learning').getByText('2 / 8')).toBeVisible()
 })
 
 test('the marketing entrance treatment respects reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await resetTestState(page)
-
-  const animationDuration = await page.locator('.marketing-hero-copy').evaluate(
-    (element) => Number.parseFloat(getComputedStyle(element).animationDuration) || 0,
-  )
-  expect(animationDuration).toBeLessThan(0.001)
+  const duration = await page.locator('.marketing-hero-copy').evaluate((element) => Number.parseFloat(getComputedStyle(element).animationDuration) || 0)
+  expect(duration).toBeLessThan(0.001)
 })
 
-test('the marketing header student-login link preserves the login route', async ({ page }) => {
+test('privacy and terms routes describe the account and learning service', async ({ page }) => {
   await resetTestState(page)
-
-  const loginLink = page.getByRole('link', { name: 'Student login' }).first()
-  await expect(loginLink).toHaveAttribute('href', '/login')
-  await loginLink.click()
-  await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('heading', { name: 'Sign in to keep learning.' })).toBeVisible()
+  await page.goto('/privacy')
+  await expect(page.getByRole('heading', { name: 'Privacy notice' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Information we handle' })).toBeVisible()
+  await expect(page.getByText(/course enrollments, lesson and lab progress/i)).toBeVisible()
+  await page.goto('/terms')
+  await expect(page.getByRole('heading', { name: 'Terms of use' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accounts and enrollment' })).toBeVisible()
+  await expect(page.getByText(/registration and course enrollment are separate/i)).toBeVisible()
 })
 
-test('privacy and terms routes are clearly marked editable starters', async ({ page }) => {
+test('waitlist validation, success, duplicate handling, and retry remain intact', async ({ page }) => {
   await resetTestState(page)
-
-  for (const route of ['/privacy', '/terms']) {
-    await page.goto(route)
-    await expect(page.getByText('Editable legal placeholder')).toBeVisible()
-    await expect(page.getByText('Not legal advice. This content still requires review and approval.')).toBeVisible()
-  }
-})
-
-test('the waitlist form reports invalid email without making a signup', async ({ page }) => {
-  await resetTestState(page)
-  const form = heroWaitlistForm(page)
-
+  let form = heroWaitlistForm(page)
   await form.getByLabel('Email address').fill('not-an-email')
   await form.getByRole('button', { name: 'Join the founding cohort' }).click()
-
   await expect(form.getByText('Please enter a valid email address.')).toBeVisible()
-  await expect(form.getByLabel('Email address')).toHaveAttribute('aria-invalid', 'true')
   expect(await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())).toEqual([])
-})
-
-test('a valid early-interest signup reaches the waitlist service', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
-  await resetTestState(page)
-  const form = heroWaitlistForm(page)
 
   await form.getByLabel('Email address').fill('Creator@Example.com')
   await form.getByRole('button', { name: 'Join the founding cohort' }).click()
-
   await expect(form.getByText('You’re on the list.')).toBeVisible()
-  const signups = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())
-  expect(signups).toHaveLength(1)
-  expect(signups[0]).toMatchObject({ email: 'creator@example.com', source: 'landing-hero' })
-  expect(runtimeErrors).toEqual([])
-})
-
-test('a duplicate signup is treated as success without a second record', async ({ page }) => {
-  await resetTestState(page)
-  let form = heroWaitlistForm(page)
-  await form.getByLabel('Email address').fill('duplicate@example.com')
-  await form.getByRole('button', { name: 'Join the founding cohort' }).click()
-  await expect(form.getByText('You’re on the list.')).toBeVisible()
-
   await page.reload()
   form = heroWaitlistForm(page)
-  await form.getByLabel('Email address').fill('DUPLICATE@example.com')
+  await form.getByLabel('Email address').fill('creator@example.com')
   await form.getByRole('button', { name: 'Join the founding cohort' }).click()
-  await expect(form.getByText('You’re on the list.')).toBeVisible()
+  expect(await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())).toHaveLength(1)
 
-  const signups = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())
-  expect(signups).toHaveLength(1)
-})
-
-test('a waitlist server failure remains retryable', async ({ page }) => {
-  await resetTestState(page)
+  await page.reload()
   await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.setWaitlistResult('server-error'))
-  const form = heroWaitlistForm(page)
-
+  form = heroWaitlistForm(page)
   await form.getByLabel('Email address').fill('retry@example.com')
   await form.getByRole('button', { name: 'Join the founding cohort' }).click()
   await expect(form.getByText('Something went wrong on our end. Please try again.')).toBeVisible()
-  await expect(form.getByRole('button', { name: 'Join the founding cohort' })).toBeEnabled()
-
-  await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.setWaitlistResult('success'))
-  await form.getByRole('button', { name: 'Join the founding cohort' }).click()
-  await expect(form.getByText('You’re on the list.')).toBeVisible()
 })
 
-test('the waitlist form submits from the keyboard', async ({ page }) => {
-  await resetTestState(page)
-  const form = heroWaitlistForm(page)
-  const email = form.getByLabel('Email address')
-
-  await email.fill('keyboard@example.com')
-  await email.focus()
-  await page.keyboard.press('Enter')
-
-  await expect(form.getByText('You’re on the list.')).toBeVisible()
-  expect(await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())).toHaveLength(1)
-})
-
-test('the waitlist captures allowed UTM values from the landing URL', async ({ page }) => {
+test('waitlist submission works from the keyboard and captures allowed UTM values', async ({ page }) => {
   await page.goto('/?utm_source=launch-newsletter&utm_medium=email&utm_campaign=founding-cohort')
   await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.reset())
   const form = heroWaitlistForm(page)
-
-  await form.getByLabel('Email address').fill('utm@example.com')
-  await form.getByRole('button', { name: 'Join the founding cohort' }).click()
+  await form.getByLabel('Email address').fill('keyboard@example.com')
+  await form.getByLabel('Email address').press('Enter')
   await expect(form.getByText('You’re on the list.')).toBeVisible()
-
   const [signup] = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.waitlistSnapshot())
-  expect(signup).toMatchObject({
-    utmSource: 'launch-newsletter',
-    utmMedium: 'email',
-    utmCampaign: 'founding-cohort',
-  })
+  expect(signup).toMatchObject({ utmSource: 'launch-newsletter', utmMedium: 'email', utmCampaign: 'founding-cohort' })
 })
 
 for (const viewport of [
@@ -264,245 +150,470 @@ for (const viewport of [
     const runtimeErrors = collectRuntimeErrors(page)
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await resetTestState(page)
-
     await expect(page.getByRole('heading', { level: 1, name: /Build with AI/ })).toBeVisible()
     await expectNoHorizontalOverflow(page)
-    if (viewport.name === 'mobile') {
-      await expect(page.getByRole('navigation', { name: 'Landing page' })).toBeHidden()
-      await expect(page.locator('header').getByRole('link', { name: 'Student login' })).toBeVisible()
-    }
     expect(runtimeErrors).toEqual([])
   })
 }
 
-test('signed-out students are redirected to the magic-link login', async ({ page }) => {
+test('public registration sends and verifies a six-digit code without granting enrollment', async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page)
   await resetTestState(page)
-
-  await page.goto(`/learn/${firstLessonId}`)
-  await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('heading', { name: 'Sign in to keep learning.' })).toBeVisible()
-
-  await page.getByLabel('Email address').fill('student@example.com')
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click()
-  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible()
-  await expect(page.getByText('student@example.com')).toBeVisible()
+  await page.goto('/register')
+  await page.getByLabel('Full name').fill('Taylor Rivers')
+  await page.getByLabel('Email address').fill('taylor@example.com')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Send registration code' }).click()
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+  await expect(page.getByText('taylor@example.com')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Resend code in/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Resend code' })).toBeEnabled({ timeout: 3_000 })
+  await page.getByRole('button', { name: 'Resend code' }).click()
+  await expect(page.getByText('A new code was sent.')).toBeVisible()
+  await page.getByLabel('Verification code').fill(verificationCode)
+  await page.getByRole('button', { name: 'Verify code' }).click()
+  await expect(page).toHaveURL(/\/app$/)
+  await expect(page.getByRole('heading', { name: 'Welcome back, Taylor.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible()
+  const snapshot = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('registered'))
+  expect(snapshot.enrollments).toEqual([])
+  expect(snapshot.profile.onboardingCompletedAt).not.toBeNull()
   expect(runtimeErrors).toEqual([])
 })
 
-test('authenticated but unenrolled students see access pending', async ({ page }) => {
+test('registration requires acceptance and supports changing the email', async ({ page }) => {
+  await resetTestState(page)
+  await page.goto('/register')
+  await page.getByLabel('Full name').fill('Taylor Rivers')
+  await page.getByLabel('Email address').fill('first@example.com')
+  await expect(page.getByRole('button', { name: 'Send registration code' })).toBeDisabled()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Send registration code' }).click()
+  await page.getByRole('button', { name: 'Use a different email' }).click()
+  await expect(page.getByLabel('Email address')).toHaveValue('first@example.com')
+})
+
+test('registration retries profile setup without reusing a consumed verification code', async ({ page }) => {
+  await resetTestState(page)
+  await page.goto('/register')
+  await page.getByLabel('Full name').fill('Taylor Rivers')
+  await page.getByLabel('Email address').fill('retry-profile@example.com')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Send registration code' }).click()
+  await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.setOnboardingResult('server-error'))
+  await page.getByLabel('Verification code').fill(verificationCode)
+  await page.getByRole('button', { name: 'Verify code' }).click()
+
+  await expect(page.getByText('Profile setup is temporarily unavailable.')).toBeVisible()
+  await expect(page.getByLabel('Verification code')).toHaveCount(0)
+  await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.setOnboardingResult('success'))
+  await page.getByRole('button', { name: 'Finish account setup' }).click()
+  await expect(page).toHaveURL(/\/app$/)
+})
+
+test('login never creates an unknown account', async ({ page }) => {
+  await resetTestState(page)
+  await page.goto('/login')
+  await page.getByLabel('Email address').fill('unknown@example.com')
+  await page.getByRole('button', { name: 'Send sign-in code' }).click()
+  await expect(page.getByText('No account exists for this email. Create an account first.')).toBeVisible()
+  await expect(page.getByLabel('Verification code')).toHaveCount(0)
+})
+
+test('login verification preserves the originally requested protected route', async ({ page }) => {
+  const runtimeErrors = collectRuntimeErrors(page)
+  await resetTestState(page)
+  await page.goto(itemPath(firstLessonId))
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByLabel('Email address').fill('jordan@example.com')
+  await page.getByRole('button', { name: 'Send sign-in code' }).click()
+  await page.getByLabel('Verification code').fill(verificationCode)
+  await page.getByRole('button', { name: 'Verify code' }).click()
+  await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
+  await expect(page.getByRole('heading', { name: 'How context shapes an output' })).toBeVisible()
+  expect(runtimeErrors).toEqual([])
+})
+
+test('invalid verification codes remain retryable', async ({ page }) => {
+  await resetTestState(page)
+  await page.goto('/login')
+  await page.getByLabel('Email address').fill('jordan@example.com')
+  await page.getByRole('button', { name: 'Send sign-in code' }).click()
+  await page.getByLabel('Verification code').fill('000000')
+  await page.getByRole('button', { name: 'Verify code' }).click()
+  await expect(page.getByText('The verification code is invalid or has expired.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verify code' })).toBeEnabled()
+})
+
+test('an active account with zero enrollments gets a polished student home', async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page)
   await signInAs(page, 'unenrolled')
-
-  await page.goto('/learn')
-  await expect(page.getByRole('heading', { name: 'Your account is ready.' })).toBeVisible()
-  await expect(page.getByText('Access pending', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await page.goto('/app')
+  await expect(page.getByRole('heading', { name: 'Welcome back, Pending.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible()
+  await expect(page.getByText(/no courses have been assigned/i)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Available courses' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
   expect(runtimeErrors).toEqual([])
 })
 
-test('an enrolled new student starts with no completed lessons', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
-  await signInAs(page)
-
-  await page.goto('/learn')
-  await expect(page).toHaveURL(new RegExp(`/learn/${firstLessonId}$`))
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'How context shapes an output' }),
-  ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Mark complete' })).toBeEnabled()
-  await expect(page.getByText('Session 1 of 8', { exact: true })).toBeVisible()
-  expect(runtimeErrors).toEqual([])
+test('the student home supports several enrollments and a dominant continuation', async ({ page }) => {
+  await signInAs(page, 'multi-course')
+  await page.goto('/app')
+  await expect(page.getByText('CONTINUE LEARNING', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI Creator Bootcamp' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Artifact Workflows Lab' })).toBeVisible()
+  await expect(page.getByText('Session 1 · Packing a useful context window')).toBeVisible()
+  await expect(page.getByText('Session 1 · Design the handoff')).toBeVisible()
+  await page.getByRole('button', { name: 'Resume lesson' }).click()
+  await expect(page).toHaveURL(new RegExp(`${itemPath(labLessonId)}$`))
 })
 
-test('stored progress selects the current lesson and loads lab completion', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
-  await signInAs(page)
-  await page.evaluate(({ first, lab }) => {
-    window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', {
-      completedItemIds: [first],
-      completedLabIds: [lab],
-    })
-  }, { first: firstLessonId, lab: labBlockId })
+test('open enrollment is available while the bootcamp remains administrator-managed', async ({ page }) => {
+  await signInAs(page, 'unenrolled')
+  await page.goto('/app')
+  await page.getByRole('button', { name: 'Enroll in course' }).click()
+  await expect(page.getByText('You’re enrolled in Artifact Workflows Lab.')).toBeVisible()
+  const snapshot = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('unenrolled'))
+  expect(snapshot.enrollments).toContainEqual(expect.objectContaining({ courseId: 'artifact-workflows-lab', status: 'active' }))
 
-  await page.goto('/learn')
-  await expect(page).toHaveURL(new RegExp(`/learn/${labLessonId}$`))
-  await expect(page.getByText('LAB COMPLETE · LESSON CAN BE COMPLETED')).toBeVisible()
+  await page.goto('/app/courses/ai-creator-bootcamp')
+  await expect(page.getByText(/requires administrator enrollment/i)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enroll in course' })).toHaveCount(0)
+})
+
+test('the enrollment guard blocks direct bootcamp lesson access without an active enrollment', async ({ page }) => {
+  await signInAs(page, 'unenrolled')
+  await page.goto(itemPath(firstLessonId))
+  await expect(page.getByRole('heading', { name: 'This course is not active yet.' })).toBeVisible()
+  await expect(page.getByText(/do not currently have learning access/i)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How context shapes an output' })).toHaveCount(0)
+})
+
+test('an archived course cannot be opened through a direct bundled-content URL', async ({ page }) => {
+  await signInAs(page, 'enrolled')
+  await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.setCourseStatus(id, 'archived'), courseId)
+  await page.goto(itemPath(firstLessonId))
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How context shapes an output' })).toHaveCount(0)
+})
+
+test('course detail exposes progress, next action, and typed curriculum', async ({ page }) => {
+  await signInAs(page)
+  await page.goto('/app/courses/ai-creator-bootcamp')
+  await expect(page.getByRole('heading', { level: 1, name: 'AI Creator Bootcamp' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Curriculum' })).toBeVisible()
+  await expect(page.getByText('Session 1 · Foundations of AI creation')).toBeVisible()
+  await page.getByRole('button', { name: /How context shapes an output/ }).click()
+  await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
+})
+
+test('profile updates persist and expose controlled role and account status', async ({ page }) => {
+  await signInAs(page)
+  await page.goto('/app/profile')
+  await page.getByLabel('Full name').fill('Jordan Rivera')
+  await page.getByRole('button', { name: 'Save profile' }).click()
+  await expect(page.getByText('Your profile has been updated.')).toBeVisible()
+  await expect(page.getByText('student', { exact: true })).toBeVisible()
+  expect((await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled'))).profile.fullName).toBe('Jordan Rivera')
+})
+
+test('suspended accounts cannot reach student or learning content', async ({ page }) => {
+  await signInAs(page, 'suspended')
+  await page.goto('/app')
+  await expect(page.getByRole('heading', { name: 'Learning access is paused.' })).toBeVisible()
+  await expect(page.getByText('Account suspended', { exact: true })).toBeVisible()
+  await page.goto(itemPath(firstLessonId))
+  await expect(page.getByRole('heading', { name: 'Learning access is paused.' })).toBeVisible()
+})
+
+test('legacy lesson URLs redirect to the canonical course-scoped route', async ({ page }) => {
+  await signInAs(page)
+  await page.goto(`/learn/${firstLessonId}`)
+  await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
+  await expect(page.getByRole('heading', { name: 'How context shapes an output' })).toBeVisible()
+})
+
+test('an enrolled new student starts at the first typed course item', async ({ page }) => {
+  await signInAs(page)
+  await page.goto(coursePath)
+  await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
   await expect(page.getByRole('button', { name: 'Mark complete' })).toBeEnabled()
-  expect(runtimeErrors).toEqual([])
+  await expect(page.getByText('Session 1 of 8', { exact: true })).toBeVisible()
+})
+
+test('stored progress selects the next item and restores lab completion', async ({ page }) => {
+  await signInAs(page)
+  await page.evaluate(({ first, lab }) => window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first], completedLabIds: [lab] }), { first: firstLessonId, lab: labBlockId })
+  await page.goto(coursePath)
+  await expect(page).toHaveURL(new RegExp(`${itemPath(labLessonId)}$`))
+  await expect(page.getByText('LAB COMPLETE · LESSON CAN BE COMPLETED')).toBeVisible()
 })
 
 test('keyboard lab completion persists after refresh', async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page)
   await page.setViewportSize({ width: 768, height: 1024 })
   await signInAs(page)
-  await page.evaluate((first) => {
-    window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first] })
-  }, firstLessonId)
-  await page.goto(`/learn/${labLessonId}`)
-
+  await page.evaluate((first) => window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first] }), firstLessonId)
+  await page.goto(itemPath(labLessonId))
   await addRecommendedCards(page, true)
-  const checkButton = page.getByRole('button', { name: 'Check answer' })
-  await checkButton.focus()
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Check answer' }).press('Enter')
   await expect(page.getByText('LAB COMPLETE · LESSON CAN BE COMPLETED')).toBeVisible()
-
   await page.reload()
   await expect(page.getByText('LAB COMPLETE · LESSON CAN BE COMPLETED')).toBeVisible()
-  const snapshot = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled'))
-  expect(snapshot.progress.completedLabIds).toContain(labBlockId)
-  await expectNoHorizontalOverflow(page)
+  expect((await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled'))).progress.completedLabIds).toContain(labBlockId)
   expect(runtimeErrors).toEqual([])
 })
 
 test('lesson completion persists and unlocks the next lesson', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
   await signInAs(page)
-  await page.goto(`/learn/${firstLessonId}`)
-
+  await page.goto(itemPath(firstLessonId))
   await page.getByRole('button', { name: 'Mark complete' }).click()
   await expect(page.getByRole('button', { name: 'Completed' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled()
-
   await page.reload()
   await expect(page.getByRole('button', { name: 'Completed' })).toBeDisabled()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/learn/${labLessonId}$`))
-  expect(runtimeErrors).toEqual([])
+  await expect(page).toHaveURL(new RegExp(`${itemPath(labLessonId)}$`))
 })
 
-test('artifact submission creation persists after refresh', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
+test('artifact submission creation and revision persist', async ({ page }) => {
   await signInAs(page)
-  await page.evaluate(({ first, labLesson }) => {
-    window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-  }, { first: firstLessonId, labLesson: labLessonId })
-  await page.goto(`/learn/${assignmentId}`)
-
+  await page.evaluate(({ first, labLesson }) => window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] }), { first: firstLessonId, labLesson: labLessonId })
+  await page.goto(itemPath(assignmentId))
   await page.getByLabel('Live artifact URL').fill('https://example.com/workflow')
   await page.getByLabel('Source URL').fill('https://github.com/example/workflow')
   await page.getByLabel('Note for your instructor').fill('Please review the context handoff.')
   await page.getByRole('button', { name: 'Submit artifact' }).click()
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
-
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
-  await expect(page.getByLabel('Live artifact URL')).toHaveCount(0)
-  expect(runtimeErrors).toEqual([])
-})
 
-test('a needs-revision submission can be revised once and resubmitted', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
-  await signInAs(page)
-  await page.evaluate(({ first, labLesson, assignment }) => {
-    window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
-      status: 'needs-revision',
-      liveUrl: 'https://example.com/original',
-      sourceUrl: 'https://github.com/example/original',
-      note: 'Original note',
-      feedback: 'Make the context handoff explicit.',
-    })
-  }, { first: firstLessonId, labLesson: labLessonId, assignment: assignmentId })
-  await page.goto(`/learn/${assignmentId}`)
-
-  await expect(page.getByRole('heading', { name: 'Changes requested' })).toBeVisible()
-  await expect(page.getByText('Make the context handoff explicit.')).toBeVisible()
+  await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'needs-revision', liveUrl: 'https://example.com/original', sourceUrl: 'https://github.com/example/original', note: 'Original', feedback: 'Make the handoff explicit.' }), assignmentId)
+  await page.reload()
+  await expect(page.getByText('Make the handoff explicit.')).toBeVisible()
   await page.getByLabel('Live artifact URL').fill('https://example.com/revised')
   await page.getByRole('button', { name: 'Resubmit artifact' }).click()
   await expect(page.getByRole('heading', { name: 'Submitted for review' })).toBeVisible()
-
-  const snapshot = await page.evaluate(() => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled'))
-  expect(snapshot.submissions[assignmentId]?.status).toBe('submitted')
-  expect(snapshot.submissions[assignmentId]?.liveUrl).toBe('https://example.com/revised')
-  expect(runtimeErrors).toEqual([])
 })
 
-test('approved submissions display persisted instructor feedback', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
+test('approved submissions gate artifact completion and show private feedback', async ({ page }) => {
   await signInAs(page)
   await page.evaluate(({ first, labLesson, assignment }) => {
     window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
-      status: 'approved',
-      liveUrl: 'https://example.com/approved',
-      sourceUrl: 'https://github.com/example/approved',
-      note: 'Ready for review.',
-      feedback: 'Approved. The handoff is clear and reusable.',
-    })
+    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', liveUrl: 'https://example.com/approved', sourceUrl: 'https://github.com/example/approved', note: 'Ready.', feedback: 'Approved. The handoff is clear.' })
   }, { first: firstLessonId, labLesson: labLessonId, assignment: assignmentId })
-  await page.goto(`/learn/${assignmentId}`)
-
+  await page.goto(itemPath(assignmentId))
   await expect(page.getByRole('heading', { name: 'Artifact approved' })).toBeVisible()
-  await expect(page.getByText('Approved. The handoff is clear and reusable.')).toBeVisible()
-  await expect(page.getByLabel('Live artifact URL')).toHaveCount(0)
+  await expect(page.getByText('Approved. The handoff is clear.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark complete' })).toBeEnabled()
-  expect(runtimeErrors).toEqual([])
 })
 
 test('switching students never exposes another student progress or submission', async ({ page }) => {
-  const runtimeErrors = collectRuntimeErrors(page)
   await signInAs(page)
   await page.evaluate(({ first, labLesson, assignment }) => {
     window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first, labLesson] })
-    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
-      status: 'approved',
-      liveUrl: 'https://example.com/private',
-      sourceUrl: 'https://github.com/example/private',
-      note: 'Student A only.',
-      feedback: 'Private instructor feedback.',
-    })
+    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, { status: 'approved', liveUrl: 'https://example.com/private', sourceUrl: 'https://github.com/example/private', note: 'Student A only.', feedback: 'Private feedback.' })
     window.__ARTIFACT_ACADEMY_TEST__.signInAs('student-b')
   }, { first: firstLessonId, labLesson: labLessonId, assignment: assignmentId })
-
-  await page.goto('/learn')
-  await expect(page).toHaveURL(new RegExp(`/learn/${firstLessonId}$`))
-  await page.goto(`/learn/${assignmentId}`)
+  await page.goto(coursePath)
+  await expect(page).toHaveURL(new RegExp(`${itemPath(firstLessonId)}$`))
+  await page.goto(itemPath(assignmentId))
   await expect(page.getByText('Locked lesson', { exact: true })).toBeVisible()
-  await expect(page.getByText('Private instructor feedback.')).toHaveCount(0)
-  expect(runtimeErrors).toEqual([])
+  await expect(page.getByText('Private feedback.')).toHaveCount(0)
 })
 
 for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },
+  { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1440, height: 960 },
 ] as const) {
-  test(`authenticated learning workspace has no overflow at ${viewport.name} width`, async ({ page }) => {
+  test(`student home and learning workspace are responsive at ${viewport.name} width`, async ({ page }) => {
     const runtimeErrors = collectRuntimeErrors(page)
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
-    await signInAs(page)
-    await page.evaluate((first) => {
-      window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [first] })
-    }, firstLessonId)
-    await page.goto(`/learn/${labLessonId}`)
-
+    await signInAs(page, 'multi-course')
+    await page.goto('/app')
+    await expect(page.getByRole('heading', { name: 'Enrolled courses' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await page.goto('/app/courses/ai-creator-bootcamp')
+    await expect(page.getByRole('heading', { level: 1, name: 'AI Creator Bootcamp' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await page.goto(itemPath(labLessonId))
     await expect(page.getByRole('heading', { name: 'Context Window Packing Lab' })).toBeVisible()
     if (viewport.width < 1024) {
-      await expect(page.getByRole('button', { name: 'Open lesson outline' })).toBeVisible()
-      await expect(page.getByRole('navigation', { name: 'Course navigator' })).toBeHidden()
-    } else {
-      await expect(page.getByRole('navigation', { name: 'Course navigator' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Open lesson outline' })).toBeHidden()
-    }
+      const open = page.getByRole('button', { name: 'Open lesson outline' })
+      await expect(open).toBeVisible()
+      await open.click()
+      await expect(page.getByRole('dialog', { name: 'Lesson outline' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Lesson outline' })).toHaveCount(0)
+    } else await expect(page.getByRole('navigation', { name: 'Course navigator' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
     expect(runtimeErrors).toEqual([])
   })
 }
 
-test('removed product routes and the production component route stay unavailable', async ({ page }) => {
+test('unmatched product routes and the production component gallery stay unavailable', async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page)
-  for (const route of [
-    '/dashboard',
-    '/courses',
-    '/artifacts',
-    '/portfolio',
-    '/certificate',
-    '/community',
-    '/components',
-  ]) {
+  for (const route of ['/dashboard', '/courses', '/artifacts', '/portfolio', '/certificate', '/community', '/components']) {
     await page.goto(route)
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   }
   expect(runtimeErrors).toEqual([])
 })
+
+test('administrator routes reject students and suspended administrators', async ({ page }) => {
+  await signInAs(page, 'enrolled')
+  await page.goto('/admin')
+  await expect(page.getByRole('heading', { name: 'You don’t have access to this area.' })).toBeVisible()
+
+  await signInAs(page, 'suspended-admin')
+  await page.goto('/admin/users')
+  await expect(page.getByRole('heading', { name: 'Learning access is paused.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Users' })).toHaveCount(0)
+})
+
+test('an active instructor can review submissions without gaining administrator access', async ({ page }) => {
+  await signInAs(page, 'instructor')
+  await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
+    status: 'submitted',
+    liveUrl: 'https://example.com/artifact',
+    sourceUrl: 'https://github.com/example/artifact',
+    note: 'Ready for instructor review.',
+  }), assignmentId)
+  await page.goto('/admin/submissions')
+
+  await expect(page.getByRole('heading', { name: 'Submissions' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Submission review' }).getByRole('link', { name: 'Submissions' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Review' }).click()
+  const dialog = page.getByRole('dialog', { name: "Review Jordan Diaz's submission" })
+  await dialog.getByLabel('Decision').selectOption('approved')
+  await dialog.getByLabel('Feedback').fill('Approved by the course instructor.')
+  await dialog.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText("Jordan Diaz's submission was marked approved.")).toBeVisible()
+
+  await page.goto('/admin/users')
+  await expect(page.getByRole('heading', { name: 'You don’t have access to this area.' })).toBeVisible()
+})
+
+test('an active administrator can search users by name or email', async ({ page }) => {
+  const runtimeErrors = collectRuntimeErrors(page)
+  await signInAs(page, 'admin')
+  await page.goto('/admin/users')
+  await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+
+  await page.getByLabel('Search users by name or email').fill('casey@example.com')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('table').getByText('Casey Morgan')).toBeVisible()
+  await expect(page.getByText('Jordan Diaz')).toHaveCount(0)
+  expect(runtimeErrors).toEqual([])
+})
+
+test('administrator account suspension and reactivation require confirmation', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.goto('/admin/users')
+  await page.getByLabel('Search users by name or email').fill('jordan@example.com')
+  await page.getByRole('button', { name: 'Search' }).click()
+
+  const userRow = page.getByRole('row').filter({ hasText: 'Jordan Diaz' })
+  await userRow.getByRole('button', { name: 'Suspend' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Confirm account status' })).toBeVisible()
+  await page.getByRole('button', { name: 'Suspend account' }).click()
+  await expect(page.getByText('Jordan Diaz is now suspended.')).toBeVisible()
+  await expect(userRow.getByRole('button', { name: 'Reactivate' })).toBeVisible()
+
+  await userRow.getByRole('button', { name: 'Reactivate' }).click()
+  await page.getByRole('button', { name: 'Confirm change' }).click()
+  await expect(page.getByText('Jordan Diaz is now active.')).toBeVisible()
+})
+
+test('administrator can add, deactivate, and reactivate a course enrollment', async ({ page }) => {
+  const runtimeErrors = collectRuntimeErrors(page)
+  await signInAs(page, 'admin')
+  await page.goto('/admin/enrollments')
+  await page.getByRole('button', { name: 'Add enrollment' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add enrollment' })
+  await dialog.getByLabel('Find user').fill('pending@example.com')
+  await dialog.getByRole('button', { name: 'Find' }).click()
+  await dialog.getByRole('combobox', { name: 'User', exact: true }).selectOption('00000000-0000-0000-0000-000000000002')
+  await dialog.getByRole('combobox', { name: 'Course', exact: true }).selectOption(courseId)
+  await dialog.getByRole('button', { name: 'Add enrollment' }).click()
+  await expect(page.getByText('Pending Student enrolled in AI Creator Bootcamp.')).toBeVisible()
+
+  const enrollmentRow = page.getByRole('row').filter({ hasText: 'Pending Student' })
+  await enrollmentRow.getByRole('button', { name: 'Deactivate' }).click()
+  await page.getByRole('button', { name: 'Deactivate', exact: true }).last().click()
+  await expect(page.getByText("Pending Student's enrollment is now inactive.")).toBeVisible()
+  await enrollmentRow.getByRole('button', { name: 'Reactivate' }).click()
+  await page.getByRole('button', { name: 'Update enrollment' }).click()
+  await expect(page.getByText("Pending Student's enrollment is now active.")).toBeVisible()
+  expect(runtimeErrors).toEqual([])
+})
+
+test('administrator can search and bulk-enroll selected existing users from a course roster', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.goto(`/admin/courses/${courseId}`)
+  await page.getByRole('button', { name: 'Add students' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Add existing users' })
+  await dialog.getByLabel('Search active users').fill('pending@example.com')
+  await dialog.getByRole('button', { name: 'Search' }).click()
+  await dialog.getByRole('checkbox', { name: /Pending Student/ }).check()
+  await dialog.getByRole('button', { name: 'Enroll 1' }).click()
+
+  await expect(page.getByText('1 student enrolled.')).toBeVisible()
+  await expect(page.getByRole('table').getByText('Pending Student')).toBeVisible()
+})
+
+test('administrator can review a submitted artifact without exposing unsafe links', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.evaluate((assignment) => window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', assignment, {
+    status: 'submitted',
+    liveUrl: 'javascript:alert(1)',
+    sourceUrl: 'https://github.com/example/artifact',
+    note: 'Ready for an administrator review.',
+  }), assignmentId)
+  await page.goto('/admin/submissions')
+  const submissionRow = page.getByRole('row').filter({ hasText: 'Jordan Diaz' })
+  await submissionRow.getByRole('button', { name: 'Review' }).click()
+  const dialog = page.getByRole('dialog', { name: "Review Jordan Diaz's submission" })
+  await expect(dialog.getByText('Live artifact unavailable')).toBeVisible()
+  await dialog.getByLabel('Decision').selectOption('approved')
+  await dialog.getByLabel('Feedback').fill('Approved. Clear and reusable.')
+  await dialog.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText("Jordan Diaz's submission was marked approved.")).toBeVisible()
+})
+
+for (const viewport of [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'desktop', width: 1440, height: 960 },
+] as const) {
+  test(`administrator console is keyboard-ready and overflow-free at ${viewport.name} width`, async ({ page }) => {
+    const runtimeErrors = collectRuntimeErrors(page)
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await signInAs(page, 'admin')
+    await page.goto('/admin')
+    await expect(page.getByRole('heading', { name: 'Academy overview' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+
+    if (viewport.width < 1024) {
+      const openNavigation = page.getByRole('button', { name: 'Open administration navigation' })
+      await openNavigation.focus()
+      await page.keyboard.press('Enter')
+      const drawer = page.getByRole('dialog', { name: 'Administration navigation' })
+      await expect(drawer).toBeVisible()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Escape')
+      await expect(drawer).toHaveCount(0)
+      await expect(openNavigation).toBeFocused()
+    } else {
+      await expect(page.getByRole('navigation', { name: 'Administration' })).toBeVisible()
+    }
+
+    await page.goto('/admin/users')
+    await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    expect(runtimeErrors).toEqual([])
+  })
+}

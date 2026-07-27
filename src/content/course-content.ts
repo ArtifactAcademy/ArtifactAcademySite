@@ -1,21 +1,25 @@
-import { learningCourse } from './ai-creator-bootcamp/course'
 import type {
   ArtifactAssignmentBlock,
   InteractiveLabBlockContent,
+  LearningCourse,
   LearningItem,
 } from './types'
 
-export { learningCourse }
-
-export const learningItems = learningCourse.sessions.flatMap((session) => session.items)
-
-export function getLearningItem(itemId: string | undefined) {
-  return learningItems.find((item) => item.id === itemId)
+export function getLearningItems(course: LearningCourse) {
+  return course.sessions.flatMap((session) => session.items)
 }
 
-export function getLearningItemState(itemId: string, completedIds: ReadonlySet<string>) {
+export function getLearningItem(course: LearningCourse, itemId: string | undefined) {
+  return getLearningItems(course).find((item) => item.id === itemId)
+}
+
+export function getLearningItemState(
+  course: LearningCourse,
+  itemId: string,
+  completedIds: ReadonlySet<string>,
+) {
   if (completedIds.has(itemId)) return 'completed' as const
-  const firstIncompleteItem = learningItems.find((item) => !completedIds.has(item.id))
+  const firstIncompleteItem = getLearningItems(course).find((item) => !completedIds.has(item.id))
   return firstIncompleteItem?.id === itemId ? 'current' as const : 'locked' as const
 }
 

@@ -155,7 +155,11 @@ export interface LearningCourse {
   title: string
   instructor: string
   organization: string
-  sessions: [
+  sessions: readonly LearningSession[]
+}
+
+export interface EightSessionLearningCourse extends LearningCourse {
+  sessions: readonly [
     LearningSession,
     LearningSession,
     LearningSession,

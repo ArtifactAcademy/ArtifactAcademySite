@@ -1,4 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#fafafa"/>
-  <path d="M16 20h32l-5 25H21l-5-25Zm0 0 4-7h24l4 7M24 28h16" fill="none" stroke="#18181b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="favicon-title">
+  <title id="favicon-title">Artifact Academy</title>
+  <rect width="64" height="64" fill="#090909"/>
+  <g transform="translate(8 8)" fill="#F4F3EF">
+    <path d="M24 2 33 18H15Z"/>
+    <path d="M14 22h7.5L10 44H2Z"/>
+    <path d="M26.5 22H34l12 22h-8Z"/>
+    <path d="M14.5 30h19v8h-19Z"/>
+  </g>
 </svg>

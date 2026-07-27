@@ -227,7 +227,7 @@ enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -244,7 +244,7 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.magic_link]
-subject = "Your Artifact Academy sign-in link"
+subject = "Your Artifact Academy verification code"
 content_path = "./supabase/templates/magic-link.html"
 
 [auth.email.template.invite]
@@ -252,7 +252,7 @@ subject = "You’re invited to Artifact Academy"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.confirmation]
-subject = "Confirm your Artifact Academy email"
+subject = "Your Artifact Academy registration code"
 content_path = "./supabase/templates/confirmation.html"
 
 # Uncomment to customize notification email template
@@ -391,6 +391,9 @@ deno_version = 2
 
 [functions.join-waitlist]
 verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = true
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"

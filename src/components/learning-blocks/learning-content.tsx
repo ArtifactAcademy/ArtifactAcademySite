@@ -15,8 +15,10 @@ interface LearningContentProps {
   blocks: LearningContentBlock[]
   completedLabIds: ReadonlySet<string>
   submission: LearningSubmission | undefined
-  onLabComplete: (blockId: string) => void
-  onSubmit: (submission: LearningSubmission) => void
+  onLabComplete: (blockId: string) => Promise<void>
+  onSubmit: (submission: LearningSubmission) => Promise<void>
+  savingLabId?: string | undefined
+  submitting?: boolean
 }
 
 export function LearningContent({
@@ -25,6 +27,8 @@ export function LearningContent({
   submission,
   onLabComplete,
   onSubmit,
+  savingLabId,
+  submitting = false,
 }: LearningContentProps) {
   return blocks.map((block) => {
     switch (block.type) {
@@ -49,12 +53,13 @@ export function LearningContent({
       case 'interactive-lab':
         return (
           <div key={block.id}>
-            <InteractiveLabBlock block={block} onComplete={() => onLabComplete(block.id)} />
+            <InteractiveLabBlock block={block} onComplete={() => { void onLabComplete(block.id) }} />
+            {savingLabId === block.id && <p aria-live="polite" className="mt-2 font-mono text-[10px] text-ai">SAVING LAB COMPLETION…</p>}
             {completedLabIds.has(block.id) && <p className="mt-2 font-mono text-[10px] text-success">LAB COMPLETE · LESSON CAN BE COMPLETED</p>}
           </div>
         )
       case 'artifact-assignment':
-        return <ArtifactSubmission assignment={block.assignment} key={block.id} onSubmit={onSubmit} submission={submission} />
+        return <ArtifactSubmission assignment={block.assignment} key={block.id} onSubmit={onSubmit} submission={submission} submitting={submitting} />
     }
   })
 }

@@ -1,7 +1,7 @@
-import { Navigate, useOutletContext } from 'react-router'
-import type { LearningShellContext } from '../components/layout/learning-shell'
+import { Navigate } from 'react-router'
+import { useEnrollment } from '../components/auth/use-enrollment'
 
 export function LearningIndexPage() {
-  const { currentItemId } = useOutletContext<LearningShellContext>()
-  return <Navigate replace to={`/learn/${currentItemId}`} />
+  const { currentItemId, entry } = useEnrollment()
+  return <Navigate replace to={`${entry.route.learningPath}/${currentItemId}`} />
 }

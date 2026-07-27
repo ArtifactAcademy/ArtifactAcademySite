@@ -133,7 +133,7 @@ export function WaitlistForm({
         )}
       </div>
       <p className={cn('mt-3 text-xs leading-5 text-subtle', centered && 'text-center')} id={consentId}>
-        By joining, you agree to receive Artifact Academy launch and cohort updates. Unsubscribe anytime. See our <Link className="underline underline-offset-2 hover:text-foreground" to="/privacy">privacy starter notice</Link>.
+        By joining, you agree to receive Artifact Academy launch and cohort updates. Unsubscribe anytime. See our <Link className="underline underline-offset-2 hover:text-foreground" to="/privacy">privacy notice</Link>.
       </p>
     </form>
   )

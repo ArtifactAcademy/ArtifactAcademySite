@@ -34,10 +34,12 @@ export function createSupabaseAuthService(): AuthService {
         throw new Error(callbackError)
       }
 
-      const { error } = await client.auth.exchangeCodeForSession(code ?? '')
-      if (error) throw error
-
-      cleanCallbackUrl()
+      try {
+        const { error } = await client.auth.exchangeCodeForSession(code ?? '')
+        if (error) throw error
+      } finally {
+        cleanCallbackUrl()
+      }
     },
 
     async getCurrentUser() {
@@ -56,15 +58,37 @@ export function createSupabaseAuthService(): AuthService {
       return () => data.subscription.unsubscribe()
     },
 
-    async sendMagicLink(email, redirectTo) {
+    async sendLoginCode(email) {
       const { error } = await client.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: redirectTo,
+          shouldCreateUser: false,
+        },
+      })
+      if (error) throw error
+    },
+
+    async sendRegistrationCode({ email, fullName }) {
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: {
+          data: { full_name: fullName },
           shouldCreateUser: true,
         },
       })
       if (error) throw error
+    },
+
+    async verifyEmailCode(email, token) {
+      const { data, error } = await client.auth.verifyOtp({
+        email,
+        token,
+        type: 'email',
+      })
+      if (error) throw error
+      const user = mapUser(data.user)
+      if (!user) throw new Error('The verification code was accepted, but no account was returned.')
+      return user
     },
 
     async signOut() {

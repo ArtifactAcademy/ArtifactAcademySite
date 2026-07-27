@@ -4,6 +4,7 @@ import { Button } from '../ui/button'
 interface LearningControlsProps {
   completed: boolean
   completeDisabled?: boolean
+  completing?: boolean
   hasNext: boolean
   hasPrevious: boolean
   nextLocked: boolean
@@ -15,6 +16,7 @@ interface LearningControlsProps {
 export function LearningControls({
   completed,
   completeDisabled = false,
+  completing = false,
   hasNext,
   hasPrevious,
   nextLocked,
@@ -30,12 +32,12 @@ export function LearningControls({
       </Button>
       <Button
         className="sm:min-w-40"
-        disabled={completed || completeDisabled}
+        disabled={completed || completeDisabled || completing}
         onClick={onComplete}
         variant="secondary"
       >
         <Check aria-hidden="true" className="size-4" />
-        {completed ? 'Completed' : 'Mark complete'}
+        {completed ? 'Completed' : completing ? 'Saving…' : 'Mark complete'}
       </Button>
       <Button className="sm:ml-auto" disabled={!hasNext || nextLocked} onClick={onNext}>
         Next

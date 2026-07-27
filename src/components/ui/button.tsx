@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline'
@@ -23,9 +23,13 @@ const sizes: Record<ButtonSize, string> = {
   icon: 'size-9 p-0',
 }
 
-export function Button({ className, variant = 'primary', size = 'md', type = 'button', ...props }: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { className, variant = 'primary', size = 'md', type = 'button', ...props },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       className={cn(
         'inline-flex cursor-pointer items-center justify-center gap-2 rounded-control border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
@@ -36,4 +40,4 @@ export function Button({ className, variant = 'primary', size = 'md', type = 'bu
       {...props}
     />
   )
-}
+})

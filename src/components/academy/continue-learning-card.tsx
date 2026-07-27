@@ -11,6 +11,7 @@ interface ContinueLearningCardProps {
   lessonTitle: string
   minutesRemaining: number
   progress: number
+  itemLabel?: string
   onResume: () => void
   onViewCourse: () => void
 }
@@ -22,6 +23,7 @@ export function ContinueLearningCard({
   lessonTitle,
   minutesRemaining,
   progress,
+  itemLabel,
   onResume,
   onViewCourse,
 }: ContinueLearningCardProps) {
@@ -38,7 +40,7 @@ export function ContinueLearningCard({
         </div>
         <p className="mb-1 text-xs text-muted">{courseTitle} · Session {session}</p>
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{lessonTitle}</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">Lesson {lesson} of 3 · About {minutesRemaining} minutes remaining.</p>
+        <p className="mt-2 text-sm leading-6 text-muted">{itemLabel ?? `Lesson ${lesson}`} · About {minutesRemaining} minutes.</p>
         <ProgressBar className="mt-5" label={`${courseTitle} lesson progress`} value={progress} />
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <Button className="h-11 flex-1 sm:flex-none" onClick={onResume}>

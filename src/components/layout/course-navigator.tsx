@@ -9,16 +9,18 @@ import {
   X,
 } from 'lucide-react'
 import { NavLink } from 'react-router'
-import { getLearningItemState, learningCourse } from '../../content/course-content'
-import type { LearningItem } from '../../content/types'
+import { getLearningItemState } from '../../content/course-content'
+import type { LearningCourse, LearningItem } from '../../content/types'
 import { cn } from '../../lib/cn'
 import { ArtifactAcademyLogo } from '../brand/ArtifactAcademyLogo'
 import { ProgressBar } from '../ui/progress-bar'
 
 interface CourseNavigatorProps {
   activeItemId: string
+  basePath: string
   collapsed: boolean
   completedIds: ReadonlySet<string>
+  course: LearningCourse
   onCloseDrawer: () => void
   onToggleCollapsed: () => void
   open: boolean
@@ -26,18 +28,20 @@ interface CourseNavigatorProps {
 
 function NavigatorContent({
   activeItemId,
+  basePath,
   collapsed,
   completedIds,
+  course,
   onNavigate,
   onToggleCollapsed,
   mobile = false,
 }: Omit<CourseNavigatorProps, 'open' | 'onCloseDrawer'> & { mobile?: boolean; onNavigate?: () => void }) {
-  const activeSession = learningCourse.sessions.find((session) =>
+  const activeSession = course.sessions.find((session) =>
     session.items.some((item) => item.id === activeItemId),
   )
   const [openSessions, setOpenSessions] = useState<Set<string>>(() => new Set())
   const completedCount = completedIds.size
-  const totalCount = learningCourse.sessions.flatMap((session) => session.items).length
+  const totalCount = course.sessions.flatMap((session) => session.items).length
 
   if (collapsed && !mobile) {
     return (
@@ -51,9 +55,9 @@ function NavigatorContent({
           <ChevronRight aria-hidden="true" className="size-4" />
         </button>
         <nav aria-label="Course navigator" className="flex flex-col gap-1">
-          {learningCourse.sessions.map((session) => {
+          {course.sessions.map((session) => {
             const firstAccessible = session.items.find((item) =>
-              getLearningItemState(item.id, completedIds) !== 'locked',
+              getLearningItemState(course, item.id, completedIds) !== 'locked',
             )
             const isActive = session.id === activeSession?.id
             return firstAccessible ? (
@@ -64,7 +68,7 @@ function NavigatorContent({
                   isActive && 'border border-border bg-elevated text-foreground',
                 )}
                 key={session.id}
-                to={`/learn/${firstAccessible.id}`}
+                to={`${basePath}/${firstAccessible.id}`}
               >
                 {session.number}
               </NavLink>
@@ -88,7 +92,7 @@ function NavigatorContent({
       <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
           <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-subtle">Course</p>
-          <p className="mt-1 truncate text-sm font-semibold">{learningCourse.title}</p>
+          <p className="mt-1 truncate text-sm font-semibold">{course.title}</p>
         </div>
         {!mobile && (
           <button
@@ -111,9 +115,9 @@ function NavigatorContent({
       </div>
 
       <nav aria-label="Course navigator" className="flex-1 overflow-y-auto p-2">
-        {learningCourse.sessions.map((session) => {
+        {course.sessions.map((session) => {
           const isOpen = openSessions.has(session.id) || session.id === activeSession?.id
-          const sessionStates = session.items.map((item) => getLearningItemState(item.id, completedIds))
+          const sessionStates = session.items.map((item) => getLearningItemState(course, item.id, completedIds))
           const sessionCompleted = sessionStates.every((state) => state === 'completed')
           const sessionLocked = sessionStates.every((state) => state === 'locked')
           const sessionCurrent = sessionStates.includes('current')
@@ -147,10 +151,11 @@ function NavigatorContent({
                   {session.items.map((item) => (
                     <NavigatorItem
                       active={item.id === activeItemId}
+                      basePath={basePath}
                       item={item}
                       key={item.id}
                       onNavigate={onNavigate}
-                      state={getLearningItemState(item.id, completedIds)}
+                      state={getLearningItemState(course, item.id, completedIds)}
                     />
                   ))}
                 </div>
@@ -169,7 +174,7 @@ function SessionStateIcon({ completed, current, locked, number }: { completed: b
   return <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold', current ? 'bg-foreground text-background' : 'border border-border-strong text-muted')}>{number}</span>
 }
 
-function NavigatorItem({ active, item, onNavigate, state }: { active: boolean; item: LearningItem; onNavigate: (() => void) | undefined; state: 'completed' | 'current' | 'locked' }) {
+function NavigatorItem({ active, basePath, item, onNavigate, state }: { active: boolean; basePath: string; item: LearningItem; onNavigate: (() => void) | undefined; state: 'completed' | 'current' | 'locked' }) {
   const Icon = item.kind === 'assignment' ? FileCheck2 : Play
   const label = `${item.kind === 'assignment' ? 'Artifact' : `Lesson ${item.position}`} · ${item.title}`
   const content = (
@@ -200,7 +205,7 @@ function NavigatorItem({ active, item, onNavigate, state }: { active: boolean; i
         active && 'border-border bg-card-secondary font-semibold text-foreground',
       )}
       onClick={onNavigate}
-      to={`/learn/${item.id}`}
+      to={`${basePath}/${item.id}`}
     >
       {content}
     </NavLink>

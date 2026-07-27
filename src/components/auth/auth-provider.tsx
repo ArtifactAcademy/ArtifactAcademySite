@@ -13,6 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     const unsubscribe = auth.onAuthStateChange((nextUser) => {
       if (!active) return
+      setError(null)
       setUser(nextUser)
       setLoading(false)
     })
@@ -21,7 +22,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await auth.handleCallback()
         const nextUser = await auth.getCurrentUser()
-        if (active) setUser(nextUser)
+        if (active) {
+          setError(null)
+          setUser(nextUser)
+        }
       } catch (caught) {
         if (active) {
           setError(caught instanceof Error ? caught.message : 'Unable to restore your session.')

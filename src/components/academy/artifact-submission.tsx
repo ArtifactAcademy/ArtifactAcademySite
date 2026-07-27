@@ -9,7 +9,8 @@ import { StatusBadge } from '../ui/status-badge'
 interface ArtifactSubmissionProps {
   assignment: LearningAssignment
   submission: LearningSubmission | undefined
-  onSubmit: (submission: LearningSubmission) => void
+  onSubmit: (submission: LearningSubmission) => Promise<void>
+  submitting?: boolean
 }
 
 const stateCopy: Record<SubmissionStatus, { heading: string; description: string }> = {
@@ -27,14 +28,14 @@ const stateCopy: Record<SubmissionStatus, { heading: string; description: string
   },
 }
 
-export function ArtifactSubmission({ assignment, submission, onSubmit }: ArtifactSubmissionProps) {
+export function ArtifactSubmission({ assignment, submission, onSubmit, submitting = false }: ArtifactSubmissionProps) {
   const [liveUrl, setLiveUrl] = useState(submission?.liveUrl ?? '')
   const [sourceUrl, setSourceUrl] = useState(submission?.sourceUrl ?? '')
   const [note, setNote] = useState(submission?.note ?? '')
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit({
+    await onSubmit({
       status: 'submitted',
       liveUrl,
       sourceUrl,
@@ -64,7 +65,7 @@ export function ArtifactSubmission({ assignment, submission, onSubmit }: Artifac
 
       {canEdit && (
         <Card className="p-5">
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
             <div>
               <label className="text-xs font-semibold" htmlFor="artifact-live-url">Live artifact URL</label>
               <input
@@ -100,9 +101,9 @@ export function ArtifactSubmission({ assignment, submission, onSubmit }: Artifac
                 value={note}
               />
             </div>
-            <Button className="w-full sm:w-auto" type="submit">
+            <Button className="w-full sm:w-auto" disabled={submitting} type="submit">
               {submission?.status === 'needs-revision' ? <RotateCcw aria-hidden="true" className="size-4" /> : <Send aria-hidden="true" className="size-4" />}
-              {submission?.status === 'needs-revision' ? 'Resubmit artifact' : 'Submit artifact'}
+              {submitting ? 'Submitting…' : submission?.status === 'needs-revision' ? 'Resubmit artifact' : 'Submit artifact'}
             </Button>
           </form>
         </Card>

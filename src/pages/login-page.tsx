@@ -1,105 +1,113 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Check, Mail } from 'lucide-react'
-import { Navigate } from 'react-router'
+import { ArrowRight, Mail } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { EmailCodeForm } from '../components/auth/email-code-form'
 import { useAuth } from '../components/auth/use-auth'
 import { ArtifactAcademyLogo } from '../components/brand/ArtifactAcademyLogo'
 import { Button } from '../components/ui/button'
+import { FeedbackBanner } from '../components/ui/feedback-banner'
 import { useServices } from '../lib/services/use-services'
+
+interface LoginLocationState { from?: string }
+
+function safeRedirect(locationState: unknown) {
+  const from = (locationState as LoginLocationState | null)?.from
+  return from?.startsWith('/') && !from.startsWith('//') ? from : '/app'
+}
 
 export function LoginPage() {
   const { auth } = useServices()
   const { error: authError, loading, user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const redirectTo = safeRedirect(location.state)
   const [email, setEmail] = useState('')
+  const [submittedEmail, setSubmittedEmail] = useState('')
+  const [step, setStep] = useState<'email' | 'code'>('email')
   const [submitting, setSubmitting] = useState(false)
-  const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (loading) return <AuthenticationLoading />
-  if (user) return <Navigate replace to="/learn" />
+  if (user) return <Navigate replace to={redirectTo} />
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function sendCode(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    const normalizedEmail = email.trim().toLowerCase()
+    try {
+      await auth.sendLoginCode(normalizedEmail)
+      setSubmittedEmail(normalizedEmail)
+      setStep('code')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to send a sign-in code. Check that this account exists and try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function verifyCode(token: string) {
     setSubmitting(true)
     setError(null)
     try {
-      await auth.sendMagicLink(email, `${window.location.origin}/login`)
-      setSent(true)
+      await auth.verifyEmailCode(submittedEmail, token)
+      void navigate(redirectTo, { replace: true })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to send the sign-in link.')
+      setError(caught instanceof Error ? caught.message : 'That code could not be verified. Check the six digits and try again.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-page px-5 py-10 text-foreground">
-      <div className="w-full max-w-md rounded-card border border-border bg-card p-6 shadow-panel sm:p-8">
-        <ArtifactAcademyLogo size={40} />
-        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">Artifact Academy</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Sign in to keep learning.</h1>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Enter your cohort email. We’ll send a secure sign-in link—no password required.
-        </p>
-
-        {sent ? (
-          <div aria-live="polite" className="mt-7 rounded-card border border-success/30 bg-success-soft p-4">
-            <span className="grid size-9 place-items-center rounded-full bg-success text-white">
-              <Check aria-hidden="true" className="size-4" />
-            </span>
-            <h2 className="mt-3 text-sm font-semibold">Check your inbox</h2>
-            <p className="mt-1 text-xs leading-5 text-muted">
-              We sent a sign-in link to <strong className="text-foreground">{email}</strong>.
-            </p>
-            <button
-              className="mt-3 cursor-pointer text-xs font-semibold text-foreground underline underline-offset-4"
-              onClick={() => setSent(false)}
-              type="button"
-            >
-              Use a different email
-            </button>
-          </div>
-        ) : (
-          <form className="mt-7 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+    <AuthPageFrame eyebrow="Student access" title="Sign in to keep learning.">
+      {step === 'email' ? (
+        <>
+          <p className="mt-3 text-sm leading-6 text-muted">Enter the email attached to your account. We’ll send a six-digit sign-in code.</p>
+          <form className="mt-7 space-y-4" onSubmit={(event) => void sendCode(event)}>
             <div>
-              <label className="text-xs font-semibold" htmlFor="email">Email address</label>
+              <label className="text-xs font-semibold" htmlFor="login-email">Email address</label>
               <div className="relative mt-2">
                 <Mail aria-hidden="true" className="pointer-events-none absolute left-3 top-3 size-4 text-subtle" />
-                <input
-                  autoComplete="email"
-                  className="h-10 w-full rounded-control border border-border-strong bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-subtle"
-                  id="email"
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  required
-                  type="email"
-                  value={email}
-                />
+                <input autoComplete="email" autoFocus className="h-10 w-full rounded-control border border-border-strong bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-subtle" id="login-email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email} />
               </div>
             </div>
-            {(error || authError) && (
-              <p aria-live="polite" className="text-xs leading-5 text-clay">{error ?? authError}</p>
-            )}
-            <Button className="w-full" disabled={submitting} type="submit">
-              {submitting ? 'Sending…' : 'Email me a sign-in link'}
-              {!submitting && <ArrowRight aria-hidden="true" className="size-4" />}
-            </Button>
+            {(error || authError) && <FeedbackBanner tone="error">{error ?? authError}</FeedbackBanner>}
+            <Button className="w-full" disabled={submitting} type="submit">{submitting ? 'Sending…' : 'Send sign-in code'}{!submitting && <ArrowRight aria-hidden="true" className="size-4" />}</Button>
           </form>
-        )}
+          <p className="mt-6 text-center text-xs text-muted">New to Artifact Academy? <Link className="font-semibold text-foreground underline underline-offset-4" to="/register">Create an account</Link></p>
+        </>
+      ) : (
+        <EmailCodeForm
+          busy={submitting}
+          email={submittedEmail}
+          error={error ?? authError}
+          onChangeEmail={() => { setStep('email'); setError(null) }}
+          onResend={async () => { setError(null); await auth.sendLoginCode(submittedEmail) }}
+          onVerify={verifyCode}
+        />
+      )}
+    </AuthPageFrame>
+  )
+}
+
+export function AuthPageFrame({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-page px-5 py-10 text-foreground">
+      <div className="w-full max-w-md rounded-card border border-border bg-card p-6 shadow-panel sm:p-8">
+        <Link aria-label="Artifact Academy home" className="inline-flex" to="/"><ArtifactAcademyLogo size={40} /></Link>
+        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">{eyebrow}</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
+        {children}
       </div>
     </main>
   )
 }
 
-export function AuthenticationLoading() {
+export function AuthenticationLoading({ label = 'Restoring your learning workspace…' }: { label?: string } = {}) {
   return (
-    <main
-      aria-busy="true"
-      className="grid min-h-screen place-items-center bg-page px-5 text-foreground"
-    >
-      <div className="text-center">
-        <ArtifactAcademyLogo className="animate-pulse motion-reduce:animate-none" size={40} />
-        <p className="mt-4 text-sm font-medium">Restoring your learning workspace…</p>
-      </div>
+    <main aria-busy="true" className="grid min-h-screen place-items-center bg-page px-5 text-foreground">
+      <div className="text-center"><ArtifactAcademyLogo className="animate-pulse motion-reduce:animate-none" size={40} /><p className="mt-4 text-sm font-medium">{label}</p></div>
     </main>
   )
 }

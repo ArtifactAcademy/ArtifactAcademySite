@@ -6,14 +6,8 @@ import type {
 } from '../services/types'
 import { getSupabaseClient } from './client'
 
-interface ProfileRecord {
-  id: string
-  full_name: string
-  role: 'student' | 'instructor'
-}
-
 interface EnrollmentRecord {
-  status: 'active' | 'inactive'
+  status: 'active' | 'inactive' | 'completed'
 }
 
 interface ProgressRecord {
@@ -58,22 +52,18 @@ export function createSupabaseLearningRepository(): LearningRepository {
   return {
     async loadCourseState(courseId): Promise<StudentCourseState> {
       const userId = await requireUserId()
-      const [{ data: profileData, error: profileError }, { data: enrollmentData, error: enrollmentError }] =
-        await Promise.all([
-          client.from('profiles').select('id, full_name, role').eq('id', userId).maybeSingle(),
-          client.from('enrollments').select('status').eq('user_id', userId).eq('course_id', courseId).maybeSingle(),
-        ])
+      const { data: enrollmentData, error: enrollmentError } = await client
+        .from('enrollments')
+        .select('status')
+        .eq('user_id', userId)
+        .eq('course_id', courseId)
+        .maybeSingle()
 
-      if (profileError) throw profileError
       if (enrollmentError) throw enrollmentError
-      if (!profileData) throw new Error('Your student profile is not available.')
-
-      const profile: ProfileRecord = profileData
       const enrollment: EnrollmentRecord | null = enrollmentData
 
-      if (enrollment?.status !== 'active') {
+      if (enrollment?.status !== 'active' && enrollment?.status !== 'completed') {
         return {
-          profile: { id: profile.id, fullName: profile.full_name, role: profile.role },
           enrollmentStatus: enrollment?.status ?? null,
           completedItemIds: [],
           completedLabIds: [],
@@ -102,8 +92,7 @@ export function createSupabaseLearningRepository(): LearningRepository {
       const submissions = (submissionData ?? []) as SubmissionRecord[]
 
       return {
-        profile: { id: profile.id, fullName: profile.full_name, role: profile.role },
-        enrollmentStatus: 'active',
+        enrollmentStatus: enrollment.status,
         completedItemIds: progress.filter((record) => record.completed_at).map((record) => record.item_id),
         completedLabIds: [...new Set(progress.flatMap((record) => record.completed_lab_ids))],
         submissions: Object.fromEntries(

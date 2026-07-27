@@ -320,7 +320,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003
 select throws_ok(
   $$ select public.complete_lesson('ai-creator-bootcamp', 'how-context-shapes-an-output') $$,
   '42501',
-  'new row violates row-level security policy for table "lesson_progress"',
+  'an active course enrollment is required',
   'an unenrolled student cannot write progress'
 );
 

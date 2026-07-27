@@ -47,7 +47,7 @@ export function CurriculumAccordion({ sessions, onOpenLesson }: CurriculumAccord
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold sm:text-[13px]">Session {session.number} · {session.title}</span>
-                  <span className="mt-0.5 block text-[11px] text-subtle">3 lessons · 1 artifact · {statusLabel}</span>
+                  <span className="mt-0.5 block text-[11px] text-subtle">{session.lessons.length} lessons · 1 artifact · {statusLabel}</span>
                 </span>
                 {session.status === 'in-progress' && <span className="font-mono text-[10px] text-success">{session.progress}%</span>}
                 <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-subtle transition-transform', isExpanded && 'rotate-180')} />

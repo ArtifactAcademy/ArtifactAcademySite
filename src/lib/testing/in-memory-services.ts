@@ -2,29 +2,38 @@ import type { LearningSubmission } from '../../content/types'
 import type {
   AppServices,
   AuthUser,
+  CourseAccess,
+  CourseEnrollment,
   StudentCourseState,
+  StudentProfile,
   WaitlistSignupInput,
 } from '../services/types'
 
-type TestUserKey = 'enrolled' | 'unenrolled' | 'student-b'
+export type TestUserKey = 'enrolled' | 'unenrolled' | 'student-b' | 'multi-course' | 'registered' | 'suspended' | 'admin' | 'suspended-admin' | 'instructor'
 
 interface TestProgress {
   completedItemIds: string[]
   completedLabIds: string[]
 }
 
-interface TestStudent {
-  user: AuthUser
-  profile: StudentCourseState['profile']
-  enrollmentStatus: StudentCourseState['enrollmentStatus']
+export interface TestLearningState {
   progress: TestProgress
   submissions: Record<string, LearningSubmission | undefined>
 }
 
-interface TestStore {
+export interface TestStudent {
+  user: AuthUser
+  profile: StudentProfile
+  enrollments: CourseEnrollment[]
+  learning: Record<string, TestLearningState>
+}
+
+export interface TestStore {
   currentUserKey: TestUserKey | null
-  magicLinkEmail: string | null
+  pendingAuth: { email: string; mode: 'login' | 'register'; fullName?: string } | null
   students: Record<TestUserKey, TestStudent>
+  courses: CourseAccess[]
+  onboardingResult: 'success' | 'server-error'
   waitlistResult: 'success' | 'server-error'
   waitlistSignups: WaitlistSignupInput[]
 }
@@ -33,17 +42,14 @@ export interface ArtifactAcademyTestHarness {
   reset: () => void
   signInAs: (user: TestUserKey) => void
   signOut: () => void
-  seedProgress: (
-    user: TestUserKey,
-    progress: Partial<TestProgress>,
-  ) => void
-  seedSubmission: (
-    user: TestUserKey,
-    assignmentId: string,
-    submission: LearningSubmission,
-  ) => void
+  seedProgress: (user: TestUserKey, progress: Partial<TestProgress>, courseId?: string) => void
+  seedSubmission: (user: TestUserKey, assignmentId: string, submission: LearningSubmission, courseId?: string) => void
+  setAccountStatus: (user: TestUserKey, status: StudentProfile['accountStatus']) => void
+  setCourseStatus: (courseId: string, status: CourseAccess['status']) => void
+  setOnboardingResult: (result: TestStore['onboardingResult']) => void
+  setRole: (user: TestUserKey, role: StudentProfile['role']) => void
   setWaitlistResult: (result: TestStore['waitlistResult']) => void
-  snapshot: (user: TestUserKey) => TestStudent
+  snapshot: (user: TestUserKey, courseId?: string) => TestStudent & TestLearningState
   waitlistSnapshot: () => WaitlistSignupInput[]
 }
 
@@ -53,215 +59,298 @@ declare global {
   }
 }
 
-const storageKey = 'artifact-academy-test-repository'
+export const testStorageKey = 'artifact-academy-test-repository-v2'
+export const testVerificationCode = '123456'
+const bootcampId = 'ai-creator-bootcamp'
+const workflowCourseId = 'artifact-workflows-lab'
+const initialTimestamp = '2026-07-01T12:00:00.000Z'
 
-function createInitialStore(): TestStore {
+function emptyLearningState(): TestLearningState {
+  return { progress: { completedItemIds: [], completedLabIds: [] }, submissions: {} }
+}
+
+function enrollment(userId: string, courseId: string, source: 'admin' | 'self' = 'admin'): CourseEnrollment {
+  return {
+    userId,
+    courseId,
+    status: 'active',
+    enrollmentSource: source,
+    enrolledBy: source === 'admin' ? '00000000-0000-0000-0000-000000000100' : null,
+    enrolledAt: initialTimestamp,
+    completedAt: null,
+    createdAt: initialTimestamp,
+    updatedAt: initialTimestamp,
+  }
+}
+
+function profile(id: string, fullName: string, role: StudentProfile['role'] = 'student', accountStatus: StudentProfile['accountStatus'] = 'active'): StudentProfile {
+  return {
+    id,
+    fullName,
+    role,
+    accountStatus,
+    onboardingCompletedAt: initialTimestamp,
+    createdAt: initialTimestamp,
+    updatedAt: initialTimestamp,
+  }
+}
+
+function student(id: string, email: string, fullName: string, enrollments: CourseEnrollment[] = [], role: StudentProfile['role'] = 'student', accountStatus: StudentProfile['accountStatus'] = 'active'): TestStudent {
+  return {
+    user: { id, email },
+    profile: profile(id, fullName, role, accountStatus),
+    enrollments,
+    learning: { [bootcampId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() },
+  }
+}
+
+export function createInitialTestStore(): TestStore {
+  const enrolledId = '00000000-0000-0000-0000-000000000001'
+  const unenrolledId = '00000000-0000-0000-0000-000000000002'
+  const studentBId = '00000000-0000-0000-0000-000000000003'
+  const multiId = '00000000-0000-0000-0000-000000000004'
+  const registeredId = '00000000-0000-0000-0000-000000000005'
+  const suspendedId = '00000000-0000-0000-0000-000000000006'
+  const adminId = '00000000-0000-0000-0000-000000000100'
+  const suspendedAdminId = '00000000-0000-0000-0000-000000000101'
+  const instructorId = '00000000-0000-0000-0000-000000000102'
+
+  const multi = student(multiId, 'multi@example.com', 'Morgan Lee', [enrollment(multiId, bootcampId), enrollment(multiId, workflowCourseId)])
+  multi.learning[bootcampId]?.progress.completedItemIds.push('how-context-shapes-an-output')
+  multi.learning[workflowCourseId]?.progress.completedItemIds.push('workflow-intake')
+
+  const registered = student(registeredId, 'new@example.com', 'New Student')
+  registered.profile.onboardingCompletedAt = null
+
   return {
     currentUserKey: null,
-    magicLinkEmail: null,
+    pendingAuth: null,
+    onboardingResult: 'success',
     waitlistResult: 'success',
     waitlistSignups: [],
+    courses: [
+      {
+        id: bootcampId,
+        status: 'published',
+        enrollmentMode: 'admin',
+        contentKey: bootcampId,
+        contentVersion: '1.0.0',
+        sortOrder: 10,
+        createdAt: initialTimestamp,
+        updatedAt: initialTimestamp,
+      },
+      {
+        id: workflowCourseId,
+        status: 'published',
+        enrollmentMode: 'open',
+        contentKey: workflowCourseId,
+        contentVersion: 'test-1',
+        sortOrder: 20,
+        createdAt: initialTimestamp,
+        updatedAt: initialTimestamp,
+      },
+    ],
     students: {
-      enrolled: {
-        user: { id: '00000000-0000-0000-0000-000000000001', email: 'jordan@example.com' },
-        profile: {
-          id: '00000000-0000-0000-0000-000000000001',
-          fullName: 'Jordan Diaz',
-          role: 'student',
-        },
-        enrollmentStatus: 'active',
-        progress: { completedItemIds: [], completedLabIds: [] },
-        submissions: {},
-      },
-      unenrolled: {
-        user: { id: '00000000-0000-0000-0000-000000000002', email: 'pending@example.com' },
-        profile: {
-          id: '00000000-0000-0000-0000-000000000002',
-          fullName: 'Pending Student',
-          role: 'student',
-        },
-        enrollmentStatus: null,
-        progress: { completedItemIds: [], completedLabIds: [] },
-        submissions: {},
-      },
-      'student-b': {
-        user: { id: '00000000-0000-0000-0000-000000000003', email: 'casey@example.com' },
-        profile: {
-          id: '00000000-0000-0000-0000-000000000003',
-          fullName: 'Casey Morgan',
-          role: 'student',
-        },
-        enrollmentStatus: 'active',
-        progress: { completedItemIds: [], completedLabIds: [] },
-        submissions: {},
-      },
+      enrolled: student(enrolledId, 'jordan@example.com', 'Jordan Diaz', [enrollment(enrolledId, bootcampId)]),
+      unenrolled: student(unenrolledId, 'pending@example.com', 'Pending Student'),
+      'student-b': student(studentBId, 'casey@example.com', 'Casey Morgan', [enrollment(studentBId, bootcampId)]),
+      'multi-course': multi,
+      registered,
+      suspended: student(suspendedId, 'suspended@example.com', 'Suspended Student', [enrollment(suspendedId, bootcampId)], 'student', 'suspended'),
+      admin: student(adminId, 'owner@example.com', 'Academy Owner', [], 'admin'),
+      'suspended-admin': student(suspendedAdminId, 'paused-admin@example.com', 'Paused Admin', [], 'admin', 'suspended'),
+      instructor: student(instructorId, 'instructor@example.com', 'Course Instructor', [], 'instructor'),
     },
   }
 }
 
-function readStore() {
-  const stored = window.sessionStorage.getItem(storageKey)
-  if (!stored) return createInitialStore()
-
-  try {
-    return JSON.parse(stored) as TestStore
-  } catch {
-    return createInitialStore()
-  }
+export function readTestStore(): TestStore {
+  const stored = window.sessionStorage.getItem(testStorageKey)
+  if (!stored) return createInitialTestStore()
+  try { return JSON.parse(stored) as TestStore } catch { return createInitialTestStore() }
 }
 
-function cloneStudent(student: TestStudent): TestStudent {
-  return structuredClone(student)
+export function writeTestStore(store: TestStore) {
+  window.sessionStorage.setItem(testStorageKey, JSON.stringify(store))
+}
+
+function cloneStudent(studentRecord: TestStudent, courseId = bootcampId): TestStudent & TestLearningState {
+  const clone = structuredClone(studentRecord)
+  return { ...clone, ...structuredClone(studentRecord.learning[courseId] ?? emptyLearningState()) }
 }
 
 export function createInMemoryAppServices(): AppServices {
-  let store = readStore()
+  let store = readTestStore()
   const authListeners = new Set<(user: AuthUser | null) => void>()
 
-  function persist() {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(store))
-  }
-
+  function persist() { writeTestStore(store) }
   function currentStudent() {
     if (!store.currentUserKey) throw new Error('You must be signed in.')
     return store.students[store.currentUserKey]
   }
-
   function emitAuthChange() {
     const user = store.currentUserKey ? store.students[store.currentUserKey].user : null
     authListeners.forEach((listener) => listener(user))
   }
+  function learningState(studentRecord: TestStudent, courseId: string) {
+    studentRecord.learning[courseId] ??= emptyLearningState()
+    return studentRecord.learning[courseId]
+  }
+  function enrollmentFor(studentRecord: TestStudent, courseId: string) {
+    return studentRecord.enrollments.find((item) => item.courseId === courseId) ?? null
+  }
 
   const services: AppServices = {
     auth: {
-      handleCallback() {
-        return Promise.resolve()
-      },
-      getCurrentUser() {
-        return Promise.resolve(
-          store.currentUserKey ? store.students[store.currentUserKey].user : null,
-        )
-      },
-      onAuthStateChange(listener) {
-        authListeners.add(listener)
-        return () => authListeners.delete(listener)
-      },
-      sendMagicLink(email) {
-        store.magicLinkEmail = email
+      handleCallback: () => Promise.resolve(),
+      getCurrentUser: () => Promise.resolve(store.currentUserKey ? store.students[store.currentUserKey].user : null),
+      onAuthStateChange(listener) { authListeners.add(listener); return () => authListeners.delete(listener) },
+      sendLoginCode(email) {
+        const match = Object.entries(store.students).find(([, value]) => value.user.email.toLowerCase() === email.toLowerCase())
+        if (!match) return Promise.reject(new Error('No account exists for this email. Create an account first.'))
+        store.pendingAuth = { email: email.toLowerCase(), mode: 'login' }
         persist()
         return Promise.resolve()
       },
-      signOut() {
-        store.currentUserKey = null
+      sendRegistrationCode({ email, fullName }) {
+        store.pendingAuth = { email: email.toLowerCase(), fullName, mode: 'register' }
+        persist()
+        return Promise.resolve()
+      },
+      verifyEmailCode(email, token) {
+        if (token !== testVerificationCode || store.pendingAuth?.email !== email.toLowerCase()) {
+          return Promise.reject(new Error('The verification code is invalid or has expired.'))
+        }
+        if (store.pendingAuth.mode === 'login') {
+          const match = Object.entries(store.students).find(([, value]) => value.user.email.toLowerCase() === email.toLowerCase())
+          if (!match) return Promise.reject(new Error('No account exists for this email.'))
+          store.currentUserKey = match[0] as TestUserKey
+        } else {
+          const next = store.students.registered
+          next.user.email = email.toLowerCase()
+          next.profile.fullName = store.pendingAuth.fullName?.trim() || email.split('@')[0] || 'Student'
+          next.profile.onboardingCompletedAt = null
+          next.enrollments = []
+          next.learning = { [bootcampId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+          store.currentUserKey = 'registered'
+        }
+        store.pendingAuth = null
         persist()
         emitAuthChange()
-        return Promise.resolve()
+        return Promise.resolve(currentStudent().user)
+      },
+      signOut() { store.currentUserKey = null; persist(); emitAuthChange(); return Promise.resolve() },
+    },
+    courses: {
+      getProfile() { return Promise.resolve(structuredClone(currentStudent().profile)) },
+      completeOnboarding(fullName) {
+        if (store.onboardingResult === 'server-error') return Promise.reject(new Error('Profile setup is temporarily unavailable.'))
+        const current = currentStudent()
+        current.profile.fullName = fullName.trim()
+        current.profile.onboardingCompletedAt = new Date().toISOString()
+        current.profile.updatedAt = new Date().toISOString()
+        persist()
+        return Promise.resolve(structuredClone(current.profile))
+      },
+      updateProfile(fullName) {
+        const current = currentStudent()
+        current.profile.fullName = fullName.trim()
+        current.profile.updatedAt = new Date().toISOString()
+        persist()
+        return Promise.resolve(structuredClone(current.profile))
+      },
+      listCourses() { return Promise.resolve(structuredClone(store.courses)) },
+      listEnrollments() { return Promise.resolve(structuredClone(currentStudent().enrollments)) },
+      selfEnroll(courseId) {
+        const current = currentStudent()
+        if (current.profile.accountStatus !== 'active') return Promise.reject(new Error('Suspended accounts cannot enroll.'))
+        const course = store.courses.find((item) => item.id === courseId)
+        if (!course || course.status !== 'published' || course.enrollmentMode !== 'open') {
+          return Promise.reject(new Error('This course is not open for enrollment.'))
+        }
+        let currentEnrollment = enrollmentFor(current, courseId)
+        if (!currentEnrollment) {
+          currentEnrollment = enrollment(current.user.id, courseId, 'self')
+          current.enrollments.push(currentEnrollment)
+        } else {
+          currentEnrollment.status = 'active'
+          currentEnrollment.updatedAt = new Date().toISOString()
+        }
+        persist()
+        return Promise.resolve(structuredClone(currentEnrollment))
       },
     },
     learning: {
-      loadCourseState() {
-        const student = currentStudent()
+      loadCourseState(courseId): Promise<StudentCourseState> {
+        const current = currentStudent()
+        const currentEnrollment = enrollmentFor(current, courseId)
+        const state = learningState(current, courseId)
         return Promise.resolve({
-          profile: structuredClone(student.profile),
-          enrollmentStatus: student.enrollmentStatus,
-          completedItemIds: [...student.progress.completedItemIds],
-          completedLabIds: [...student.progress.completedLabIds],
-          submissions: structuredClone(student.submissions),
+          enrollmentStatus: currentEnrollment?.status ?? null,
+          completedItemIds: [...state.progress.completedItemIds],
+          completedLabIds: [...state.progress.completedLabIds],
+          submissions: structuredClone(state.submissions),
         })
       },
-      completeLab(_courseId, _itemId, labId) {
-        const student = currentStudent()
-        if (student.enrollmentStatus !== 'active') throw new Error('Active enrollment required.')
-        if (!student.progress.completedLabIds.includes(labId)) {
-          student.progress.completedLabIds.push(labId)
-          persist()
-        }
+      completeLab(courseId, _itemId, labId) {
+        const current = currentStudent()
+        if (enrollmentFor(current, courseId)?.status !== 'active') throw new Error('Active enrollment required.')
+        const state = learningState(current, courseId)
+        if (!state.progress.completedLabIds.includes(labId)) state.progress.completedLabIds.push(labId)
+        persist()
         return Promise.resolve()
       },
-      completeLesson(_courseId, itemId) {
-        const student = currentStudent()
-        if (student.enrollmentStatus !== 'active') throw new Error('Active enrollment required.')
-        if (!student.progress.completedItemIds.includes(itemId)) {
-          student.progress.completedItemIds.push(itemId)
-          persist()
-        }
+      completeLesson(courseId, itemId) {
+        const current = currentStudent()
+        if (enrollmentFor(current, courseId)?.status !== 'active') throw new Error('Active enrollment required.')
+        const state = learningState(current, courseId)
+        if (!state.progress.completedItemIds.includes(itemId)) state.progress.completedItemIds.push(itemId)
+        persist()
         return Promise.resolve()
       },
-      submitArtifact(_courseId, assignmentId, submission) {
-        const student = currentStudent()
-        if (student.enrollmentStatus !== 'active') throw new Error('Active enrollment required.')
-        const existing = student.submissions[assignmentId]
-        if (existing && existing.status !== 'needs-revision') {
-          throw new Error('This artifact cannot be revised in its current state.')
-        }
-
-        const nextSubmission: LearningSubmission = {
-          ...submission,
-          status: 'submitted',
-        }
-        student.submissions[assignmentId] = nextSubmission
+      submitArtifact(courseId, assignmentId, submission) {
+        const current = currentStudent()
+        if (enrollmentFor(current, courseId)?.status !== 'active') throw new Error('Active enrollment required.')
+        const state = learningState(current, courseId)
+        const existing = state.submissions[assignmentId]
+        if (existing && existing.status !== 'needs-revision') throw new Error('This artifact cannot be revised in its current state.')
+        const nextSubmission: LearningSubmission = { ...submission, status: 'submitted' }
+        state.submissions[assignmentId] = nextSubmission
         persist()
         return Promise.resolve(structuredClone(nextSubmission))
       },
     },
     waitlist: {
       join(signup) {
-        if (store.waitlistResult === 'server-error') {
-          return Promise.reject(new Error('Waitlist signup is temporarily unavailable.'))
-        }
-
+        if (store.waitlistResult === 'server-error') return Promise.reject(new Error('Waitlist signup is temporarily unavailable.'))
         const normalizedEmail = signup.email.trim().toLowerCase()
-        if (!store.waitlistSignups.some((item) => item.email === normalizedEmail)) {
-          store.waitlistSignups.push({ ...structuredClone(signup), email: normalizedEmail })
-          persist()
-        }
+        if (!store.waitlistSignups.some((item) => item.email === normalizedEmail)) store.waitlistSignups.push({ ...structuredClone(signup), email: normalizedEmail })
+        persist()
         return Promise.resolve()
       },
     },
   }
 
   window.__ARTIFACT_ACADEMY_TEST__ = {
-    reset() {
-      store = createInitialStore()
-      persist()
-      emitAuthChange()
-    },
-    signInAs(user) {
-      store.currentUserKey = user
-      persist()
-      emitAuthChange()
-    },
-    signOut() {
-      store.currentUserKey = null
-      persist()
-      emitAuthChange()
-    },
-    seedProgress(user, progress) {
-      const current = store.students[user].progress
-      store.students[user].progress = {
-        completedItemIds: progress.completedItemIds
-          ? [...progress.completedItemIds]
-          : current.completedItemIds,
-        completedLabIds: progress.completedLabIds
-          ? [...progress.completedLabIds]
-          : current.completedLabIds,
+    reset() { store = createInitialTestStore(); persist(); emitAuthChange() },
+    signInAs(user) { store.currentUserKey = user; persist(); emitAuthChange() },
+    signOut() { store.currentUserKey = null; persist(); emitAuthChange() },
+    seedProgress(user, progress, courseId = bootcampId) {
+      const state = learningState(store.students[user], courseId)
+      state.progress = {
+        completedItemIds: progress.completedItemIds ? [...progress.completedItemIds] : state.progress.completedItemIds,
+        completedLabIds: progress.completedLabIds ? [...progress.completedLabIds] : state.progress.completedLabIds,
       }
       persist()
     },
-    seedSubmission(user, assignmentId, submission) {
-      store.students[user].submissions[assignmentId] = structuredClone(submission)
-      persist()
-    },
-    setWaitlistResult(result) {
-      store.waitlistResult = result
-      persist()
-    },
-    snapshot(user) {
-      return cloneStudent(store.students[user])
-    },
-    waitlistSnapshot() {
-      return structuredClone(store.waitlistSignups)
-    },
+    seedSubmission(user, assignmentId, submission, courseId = bootcampId) { learningState(store.students[user], courseId).submissions[assignmentId] = structuredClone(submission); persist() },
+    setAccountStatus(user, status) { store.students[user].profile.accountStatus = status; persist() },
+    setCourseStatus(courseId, status) { const course = store.courses.find((item) => item.id === courseId); if (course) course.status = status; persist() },
+    setOnboardingResult(result) { store.onboardingResult = result; persist() },
+    setRole(user, role) { store.students[user].profile.role = role; persist() },
+    setWaitlistResult(result) { store.waitlistResult = result; persist() },
+    snapshot(user, courseId = bootcampId) { return cloneStudent(store.students[user], courseId) },
+    waitlistSnapshot() { return structuredClone(store.waitlistSignups) },
   }
 
   return services

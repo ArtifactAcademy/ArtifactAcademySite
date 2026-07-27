@@ -20,12 +20,10 @@ export function MarketingHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link className="inline-flex h-9 items-center rounded-control px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-card-secondary sm:px-3 sm:text-sm" to="/login">
-            Student login
+          <Link className="inline-flex h-9 items-center rounded-control px-2 text-xs font-medium text-foreground transition-colors hover:bg-card-secondary sm:px-3 sm:text-sm" to="/login">
+            Sign in
           </Link>
-          <a className="hidden h-9 items-center rounded-control bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex" href="#join">
-            Join the cohort
-          </a>
+          <Link className="inline-flex h-9 items-center rounded-control bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:px-3 sm:text-sm" to="/register">Create account</Link>
         </div>
       </MarketingContainer>
     </header>

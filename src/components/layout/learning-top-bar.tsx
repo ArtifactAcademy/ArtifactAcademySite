@@ -8,6 +8,7 @@ import { ProgressBar } from '../ui/progress-bar'
 interface LearningTopBarProps {
   sessionNumber: number
   profile: StudentProfile
+  totalSessions: number
   onOpenNavigator: () => void
   onSignOut: () => Promise<void>
 }
@@ -20,6 +21,7 @@ function initials(fullName: string) {
 export function LearningTopBar({
   sessionNumber,
   profile,
+  totalSessions,
   onOpenNavigator,
   onSignOut,
 }: LearningTopBarProps) {
@@ -37,17 +39,17 @@ export function LearningTopBar({
           <Menu aria-hidden="true" className="size-4" />
         </button>
 
-        <Link className="flex min-w-0 items-center gap-2.5" to="/learn">
+        <Link className="flex min-w-0 items-center gap-2.5" to="/app">
           <ArtifactAcademyLogo decorative size={28} />
           <span className="truncate text-xs font-semibold tracking-tight sm:text-sm">Artifact Academy</span>
         </Link>
 
         <div className="ml-auto flex items-center sm:w-48 sm:gap-3 sm:rounded-full sm:border sm:border-border sm:bg-card sm:px-3 sm:py-2">
-          <span className="shrink-0 text-[11px] font-medium text-muted sm:text-xs">Session {sessionNumber} of 8</span>
+          <span className="shrink-0 text-[11px] font-medium text-muted sm:text-xs">Session {sessionNumber} of {totalSessions}</span>
           <ProgressBar
             className="hidden min-w-0 sm:block"
-            label={`Session ${sessionNumber} of 8`}
-            value={(sessionNumber / 8) * 100}
+            label={`Session ${sessionNumber} of ${totalSessions}`}
+            value={(sessionNumber / totalSessions) * 100}
           />
         </div>
 

@@ -1,27 +1,26 @@
 # Coding agent instructions
 
-Before any UI work, read `docs/design-system.md`. Before changing boundaries, routes, or data flow, read `docs/architecture.md`.
+Before UI work, read `docs/design-system.md`. Before changing routes, authorization, persistence, or service boundaries, read `docs/architecture.md`.
 
-- Reuse existing components in `src/components` before creating new ones.
-- Use semantic tokens and Tailwind utilities defined by the design system.
-- Do not add arbitrary colors, spacing, radii, or shadows.
-- Preserve dark product, light product, and warm marketing modes.
-- Do not redesign approved components inside individual pages; extend the shared component and gallery variant.
-- Test both mobile and desktop, including 390px, 768px, and 1440px layouts.
-- Preserve keyboard navigation, visible focus states, accessible labels, and reduced-motion behavior.
-- Never expose secrets, commit real credentials, or place server secrets in `VITE_` variables.
-- Keep the first-cohort MVP focused on `/learn` and `/learn/:lessonId`.
-- Do not add dashboards, course catalogs, artifact management, portfolios, certificates, community, search, notifications, calendars, CMS, instructor portals, or admin features.
-- Keep course content in typed content modules outside UI components. User progress, submissions, and feedback belong in persistence, never content fixtures.
-- Keep AI Creator Bootcamp content in eight session modules, each with exactly two lessons and one artifact assignment.
-- Add lesson content through the shared discriminated block types and renderer; do not hard-code content markup in route pages.
-- Interactive labs must use the reusable lab boundary, deterministic local state, an `onComplete` event, and mouse, touch, and keyboard controls.
-- Keep Supabase access behind `src/lib/services` and `src/lib/supabase`; components must not call Supabase directly.
-- Store every database change in `supabase/migrations` and keep RLS enabled on every exposed table.
-- Treat enrollments, roles, feedback, and approval as privileged operations. Never trust a role supplied during registration.
-- Browser code may use only the public Supabase URL and publishable key. Never expose a secret or service-role key.
-- Keep the UI test repository selectable only at build time with Vite test mode; never add a URL, query, or browser-controlled runtime switch.
-- Do not add Stripe, payments, or any database-backed course content.
-- Do not add a CMS or Three.js.
-- Register `/components` in development only and never include it in production navigation.
-- Run `npm run lint`, `npm run build`, `npm run test:ui`, `npm run lint:db`, and `npm run test:db` before committing.
+- Reuse components in `src/components` before creating new ones. Extend shared variants and add reusable states to the development-only `/components` gallery.
+- Use only the semantic tokens and Tailwind utilities defined by the design system. Do not add arbitrary colors, spacing, radii, or shadows.
+- Preserve dark product mode, light product mode, warm marketing mode, and accessible keyboard, focus, reduced-motion, and responsive behavior at 390px, 768px, and 1440px.
+- Keep the student home restrained and course-focused. Avoid generic analytics dashboards, excessive KPI cards, gamification noise, fake feeds, and competing primary actions.
+- Keep the learning shell focused. Student-home or admin navigation must not crowd the lesson workspace.
+- Treat the admin application as a separate, role-aware, route-lazy shell with denser information design and responsive table/card patterns.
+- Keep AI Creator Bootcamp in eight typed session modules, each with exactly two lessons and one artifact assignment. Course lesson bodies stay version-controlled in the repository.
+- Route content access through the typed `courseRegistry`; do not put student state in content fixtures or lesson markup in route pages.
+- Do not add a database-backed lesson CMS, payments, applications, arbitrary design tokens, or Three.js.
+- Interactive labs use the reusable lab boundary, deterministic local state, an `onComplete` event, and mouse, touch, and keyboard controls.
+- Components must not call Supabase directly. Keep raw database records inside `src/lib/supabase`; expose mapped domain types through `AuthService`, `CourseRepository`, `LearningRepository`, `AdminRepository`, and the existing waitlist boundary.
+- Keep public marketing and legal routes renderable without Supabase configuration where the architecture supports it. Load protected student and admin code at route boundaries.
+- Registration and enrollment are separate. New accounts are students; never trust browser metadata for roles, account status, enrollment, review state, or administrative authority.
+- Store every database change in an additive migration under `supabase/migrations`. Keep RLS enabled on every exposed table and preserve existing production data.
+- Students may only see their own profile, enrollments, progress, and submissions. Suspended accounts lose learning access. Enrollment and administrator mutations require trusted database or server boundaries and audit entries.
+- Browser code may use only the public Supabase URL and publishable key. Never expose a secret or service-role key in source code or any `VITE_` variable.
+- Auth Admin API calls belong in an authenticated Edge Function that validates the caller JWT and active administrator status before creating an administrative client.
+- Keep the UI test repository selectable only at build time with Vite test mode; never add a URL, query, storage value, or other browser-controlled runtime switch.
+- Production frontend deployment is the existing Cloudflare Workers Static Assets service `artifact-academy-site`, serving `theartifactacademy.com`. Do not create a Pages project, change DNS, or migrate deployment models.
+- Before a production mutation, print the exact Supabase project ref and Worker name, show pending migrations, run the linked migration dry-run, and verify the intended commit and full validation suite are clean. Never reset or seed production.
+- `/components` is development-only and must never appear in production navigation.
+- Run `npm run validate` before handoff. Do not weaken tests to make implementation pass.

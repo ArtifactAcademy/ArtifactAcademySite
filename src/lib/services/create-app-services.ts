@@ -18,9 +18,15 @@ export async function createAppServices(): Promise<AppServiceBootstrap> {
     loadProtectedServices() {
       protectedServicesPromise ??= Promise.all([
         import('../supabase/auth'),
+        import('../supabase/course-repository'),
         import('../supabase/learning-repository'),
-      ]).then(([{ createSupabaseAuthService }, { createSupabaseLearningRepository }]) => ({
+      ]).then(([
+        { createSupabaseAuthService },
+        { createSupabaseCourseRepository },
+        { createSupabaseLearningRepository },
+      ]) => ({
         auth: createSupabaseAuthService(),
+        courses: createSupabaseCourseRepository(),
         learning: createSupabaseLearningRepository(),
       }))
       return protectedServicesPromise

@@ -71,6 +71,7 @@ declare global {
 export const testStorageKey = 'artifact-academy-test-repository-v2'
 export const testVerificationCode = '123456'
 const bootcampId = 'ai-creator-bootcamp'
+const bootcampV2Id = 'ai-creator-bootcamp-v2'
 const aiAdStudioId = 'ai-ad-studio'
 const workflowCourseId = 'artifact-workflows-lab'
 const initialTimestamp = '2026-07-01T12:00:00.000Z'
@@ -110,7 +111,7 @@ function student(id: string, email: string, fullName: string, enrollments: Cours
     user: { id, email },
     profile: profile(id, fullName, role, accountStatus),
     enrollments,
-    learning: { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() },
+    learning: { [bootcampId]: emptyLearningState(), [bootcampV2Id]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() },
   }
 }
 
@@ -158,6 +159,16 @@ export function createInitialTestStore(): TestStore {
         contentKey: bootcampId,
         contentVersion: '1.0.0',
         sortOrder: 10,
+        createdAt: initialTimestamp,
+        updatedAt: initialTimestamp,
+      },
+      {
+        id: bootcampV2Id,
+        status: 'draft',
+        enrollmentMode: 'admin',
+        contentKey: bootcampV2Id,
+        contentVersion: '2.0.0',
+        sortOrder: 15,
         createdAt: initialTimestamp,
         updatedAt: initialTimestamp,
       },
@@ -249,7 +260,7 @@ export function createInMemoryAppServices(): AppServices {
         next.profile.fullName = pending.fullName
         next.profile.onboardingCompletedAt = null
         next.enrollments = []
-        next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+        next.learning = { [bootcampId]: emptyLearningState(), [bootcampV2Id]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
         store.passwords.registered = pending.password
         store.pendingPasswordRegistration = null
         store.currentUserKey = 'registered'
@@ -321,7 +332,7 @@ export function createInMemoryAppServices(): AppServices {
           next.profile.fullName = store.pendingAuth.fullName?.trim() || email.split('@')[0] || 'Student'
           next.profile.onboardingCompletedAt = null
           next.enrollments = []
-          next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+          next.learning = { [bootcampId]: emptyLearningState(), [bootcampV2Id]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
           store.currentUserKey = 'registered'
         }
         store.pendingAuth = null
@@ -449,7 +460,7 @@ export function createInMemoryAppServices(): AppServices {
       next.profile.fullName = pending.fullName
       next.profile.onboardingCompletedAt = null
       next.enrollments = []
-      next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+      next.learning = { [bootcampId]: emptyLearningState(), [bootcampV2Id]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
       store.passwords.registered = pending.password
       store.pendingPasswordRegistration = null
       store.currentUserKey = 'registered'

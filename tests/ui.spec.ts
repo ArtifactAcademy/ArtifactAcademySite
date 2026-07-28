@@ -30,6 +30,10 @@ interface TestHarness {
 declare global { interface Window { __ARTIFACT_ACADEMY_TEST__: TestHarness } }
 
 const courseId = 'ai-creator-bootcamp'
+const bootcampV2Id = 'ai-creator-bootcamp-v2'
+const bootcampV2FirstItemId = 'ai-creator-bootcamp-v2-session-01-lesson-01'
+const bootcampV2ContextItemId = 'ai-creator-bootcamp-v2-session-03-lesson-01'
+const bootcampV2FinalAssignmentId = 'ai-creator-bootcamp-v2-session-08-artifact'
 const aiAdStudioId = 'ai-ad-studio'
 const aiAdStudioFirstItemId = 'ai-ad-studio-session-01-lesson-01'
 const workflowCourseId = 'artifact-workflows-lab'
@@ -402,6 +406,36 @@ test('draft registered courses stay invisible and inaccessible to ordinary stude
   await expect(page.getByText('Product Idea Sprint')).toHaveCount(0)
 })
 
+test('AI Creator Bootcamp 2.0 denies ordinary students even with accidental historical state', async ({ page }) => {
+  await signInAs(page, 'enrolled')
+  await page.evaluate(({ id, firstItem, finalAssignment }) => {
+    window.__ARTIFACT_ACADEMY_TEST__.setEnrollment('enrolled', id, 'active')
+    window.__ARTIFACT_ACADEMY_TEST__.seedProgress('enrolled', { completedItemIds: [firstItem], completedLabIds: ['v2-s03-context-packing-lab'] }, id)
+    window.__ARTIFACT_ACADEMY_TEST__.seedSubmission('enrolled', finalAssignment, {
+      status: 'submitted',
+      imageUrl: 'https://example.com/private-preview.png',
+      videoUrl: '',
+      projectUrl: 'https://example.com/private-preview',
+      sourceUrl: 'https://github.com/example/private-preview',
+      note: 'Historical state must not expose a draft.',
+    }, id)
+  }, { id: bootcampV2Id, firstItem: bootcampV2FirstItemId, finalAssignment: bootcampV2FinalAssignmentId })
+  const before = await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled', id), bootcampV2Id)
+
+  await page.goto('/app')
+  await expect(page.getByText('Learn prompting, context management, Claude Artifacts', { exact: false })).toHaveCount(0)
+  await page.goto(`/app/courses/${bootcampV2Id}`)
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await page.goto(`/learn/${bootcampV2Id}/${bootcampV2FirstItemId}`)
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Turn Choices Into a Project' })).toHaveCount(0)
+
+  const after = await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('enrolled', id), bootcampV2Id)
+  expect(after.enrollments).toEqual(before.enrollments)
+  expect(after.progress).toEqual(before.progress)
+  expect(after.submissions).toEqual(before.submissions)
+})
+
 test('draft administrator enrollment offers only the read-only preview route', async ({ page }) => {
   await signInAs(page, 'admin')
   await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.setEnrollment('admin', id, 'active'), aiAdStudioId)
@@ -752,6 +786,62 @@ test('an administrator can resolve and preview a draft registered course without
   expect(snapshot.progress.completedLabIds).toEqual([])
   expect(snapshot.submissions).toEqual({})
 })
+
+test('an administrator can preview the complete AI Creator Bootcamp 2.0 without writing learning state', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await signInAs(page, 'admin')
+  const before = await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('admin', id), bootcampV2Id)
+
+  await page.goto(`/admin/courses/${bootcampV2Id}/preview/${bootcampV2FirstItemId}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'AI Creator Bootcamp' })).toBeVisible()
+  await expect(page.getByText(/Administrator preview mode is read-only/i)).toBeVisible()
+  await expect(page.getByText('ai-creator-bootcamp-v2 · ai-creator-bootcamp-v2@2.0.0')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Turn Choices Into a Project' })).toBeVisible()
+  for (let sessionNumber = 1; sessionNumber <= 8; sessionNumber += 1) {
+    await expect(page.getByText(`Session ${sessionNumber}`, { exact: true })).toBeVisible()
+  }
+
+  const interviewerPrompt = page.locator('pre').filter({ hasText: 'Help a beginner define a small interactive Three.js experience.' })
+  await expect(interviewerPrompt).toContainText('one scene and one main interaction')
+  await interviewerPrompt.locator('..').getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(interviewerPrompt.locator('..').getByRole('button', { name: 'Copy prompt' })).toContainText('Copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Help a beginner define a small interactive Three.js experience.')
+
+  await page.goto(`/admin/courses/${bootcampV2Id}/preview/${bootcampV2ContextItemId}`)
+  await expect(page.getByRole('heading', { name: 'Context Window Packing Lab' })).toBeVisible()
+  await addRecommendedCards(page, true)
+  await page.getByLabel('Context Window Packing Lab').getByRole('button', { name: 'Check answer' }).press('Enter')
+
+  await page.goto(`/admin/courses/${bootcampV2Id}/preview/${bootcampV2FinalAssignmentId}`)
+  await expect(page.getByRole('heading', { name: 'Configured submission inputs' })).toBeVisible()
+  await expect(page.getByLabel('Live artifact URL')).toBeDisabled()
+  await expect(page.getByLabel('Source URL')).toBeDisabled()
+  await expect(page.getByLabel('Image URL')).toBeDisabled()
+  await expect(page.getByLabel('Note for your instructor')).toBeDisabled()
+  await expect(page.getByRole('button', { name: /complete|submit/i })).toHaveCount(0)
+  await expectNoHorizontalOverflow(page)
+
+  const after = await page.evaluate((id) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('admin', id), bootcampV2Id)
+  expect(after.progress).toEqual(before.progress)
+  expect(after.submissions).toEqual(before.submissions)
+})
+
+for (const viewport of [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'desktop', width: 1440, height: 960 },
+] as const) {
+  test(`AI Creator Bootcamp 2.0 administrator preview is overflow-free at ${viewport.name} width`, async ({ page }) => {
+    const runtimeErrors = collectRuntimeErrors(page)
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await signInAs(page, 'admin')
+    await page.goto(`/admin/courses/${bootcampV2Id}/preview/${bootcampV2FirstItemId}`)
+    await expect(page.getByRole('heading', { level: 2, name: 'Turn Choices Into a Project' })).toBeVisible()
+    await expect(page.getByText('Help a beginner define a small interactive Three.js experience.', { exact: false })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    expect(runtimeErrors).toEqual([])
+  })
+}
 
 for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },

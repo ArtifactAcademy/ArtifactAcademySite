@@ -85,7 +85,7 @@ VITE_GOOGLE_AUTH_ENABLED=false
 
 Change the Google flag to `true` only after the account-level provider checks above. Every change to a `VITE_` value requires a new build because Vite embeds it in frontend assets.
 
-Before deployment, confirm the intended commit is on `main`, the tree is clean, `npm run validate` passes, AI Ad Studio remains `draft` with `admin` enrollment and content version `0.2.0`, and no production migration is pending unexpectedly. Push `main` without force. Confirm the Cloudflare build source SHA matches final `main`, then check `/`, `/login`, `/forgot-password`, `/app`, the draft administrator preview, browser console errors, and horizontal overflow at 390, 768, and 1440 pixels.
+Before deployment, confirm the intended commit is on `main`, the tree is clean, `npm run validate` passes, AI Creator Bootcamp 2.0 remains `draft` with `admin` enrollment and content version `2.0.0`, AI Ad Studio remains `draft` with `admin` enrollment and content version `0.2.0`, and no production migration is pending unexpectedly. Push `main` without force. Confirm the Cloudflare build source SHA matches final `main`, then check `/`, `/login`, `/forgot-password`, `/app`, both draft administrator previews, browser console errors, and horizontal overflow at 390, 768, and 1440 pixels.
 
 Never run `supabase db reset` against the linked production project. Never reapply an already recorded migration.
 
@@ -148,7 +148,7 @@ After a `main` deployment, use dedicated test accounts and check:
 - a code-only user can set a password without losing role, enrollments, progress, or submissions;
 - an unenrolled user sees access pending for administrator-managed published courses;
 - an enrolled AI Creator Bootcamp student opens the current typed item, persists progress, and submits/revises an external artifact;
-- AI Ad Studio remains draft/admin, ordinary users cannot discover or open it, and an active administrator reaches only its read-only preview;
+- AI Creator Bootcamp 2.0 and AI Ad Studio remain draft/admin, ordinary users cannot discover or open them, and an active administrator reaches only their read-only previews;
 - suspended users remain blocked and instructor/administrator roles retain their existing boundaries;
 - browser consoles are clean and layouts have no horizontal overflow at 390, 768, and 1440 pixels.
 

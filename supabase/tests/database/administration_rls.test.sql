@@ -493,7 +493,7 @@ select is(
 
 select is(
   (select count(*) from public.courses),
-  5::bigint,
+  6::bigint,
   'an active administrator can inspect published and draft courses'
 );
 

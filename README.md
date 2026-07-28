@@ -2,13 +2,13 @@
 
 Artifact Academy is a multi-course learning product built around a focused lesson workspace. Public registration creates an account; course enrollment is a separate access decision. Students can be enrolled in zero, one, or several courses, while administrators manage users, access configuration, enrollments, and review operations through a secured console.
 
-AI Creator Bootcamp remains the flagship course. Its eight sessions, lesson bodies, labs, and assignments stay typed and version-controlled in this repository—Supabase stores access configuration and student state, not curriculum content. AI Ad Studio is registered as a draft with typed session scaffolds and remains unavailable to students until its curriculum is complete and explicitly published.
+AI Creator Bootcamp remains the flagship course. Its eight sessions, lesson bodies, labs, and assignments stay typed and version-controlled in this repository—Supabase stores access configuration and student state, not curriculum content. AI Ad Studio contains its approved `0.2.0` typed curriculum and remains a draft, administrator-enrolled course until it is explicitly published.
 
 ## Stack
 
 - Vite, React 19, strict TypeScript, React Router, and route-level code splitting
 - Tailwind CSS v4 with Artifact Learning OS semantic tokens
-- Supabase passwordless email OTP Auth, Postgres, Row Level Security, and Edge Functions
+- Supabase email/password Auth with email-code fallback, Postgres, Row Level Security, and Edge Functions
 - Typed course registry and discriminated lesson-content renderer
 - Playwright UI coverage, Deno Edge Function tests, and pgTAP database-policy tests
 - Cloudflare Workers Static Assets for the production SPA
@@ -29,6 +29,7 @@ Fill `.env.local` with the local public URL and publishable key from `npx supaba
 ```text
 VITE_SUPABASE_URL
 VITE_SUPABASE_PUBLISHABLE_KEY
+VITE_GOOGLE_AUTH_ENABLED=false
 ```
 
 Every `VITE_` value is public browser configuration. Never place a Supabase secret/service-role key or another credential in a `VITE_` variable. `/components` is available only in Vite development mode.
@@ -38,8 +39,10 @@ Every `VITE_` value is public browser configuration. Never place a Supabase secr
 Public:
 
 - `/` — marketing entry
-- `/register` — account registration, Terms/Privacy acceptance, and six-digit OTP verification
-- `/login` — existing-account OTP login with account creation disabled
+- `/register` — password registration, Terms/Privacy acceptance, and email confirmation
+- `/login` — email/password login, optional Google OAuth, and email-code fallback
+- `/forgot-password` — neutral password-reset request
+- `/reset-password` — authenticated recovery-session password update
 - `/privacy` and `/terms` — legal notices
 
 Authenticated student application:
@@ -63,24 +66,26 @@ Authentication, onboarding, enrollment, administrator, and staff-review guards p
 
 ## Authentication and enrollment
 
-Registration and login are explicit passwordless OTP flows:
+Email and password are the normal registration and login path:
 
-- registration sends an OTP with account creation enabled and passes only safe display metadata such as `full_name`;
-- login sends an OTP with account creation disabled and returns the user to the originally requested protected route;
-- verification happens in the same browser, with resend cooldown, email correction, loading, and actionable error states;
+- registration calls Supabase password sign-up, passes only safe display metadata such as `full_name`, preserves email confirmation, and never accepts roles, account status, or enrollment input;
+- login calls Supabase password sign-in and returns the user to the originally requested protected route;
+- password reset uses Supabase recovery email and PKCE callback handling at `/reset-password`;
+- existing passwordless users can still request and verify a six-digit email code, then create a password from `/app/profile` without changing their user ID or application records;
+- the optional Google action is compiled only when `VITE_GOOGLE_AUTH_ENABLED=true` and uses Supabase OAuth with `openid`, `email`, and `profile` identity scopes;
 - the database trigger creates only a `student` profile, regardless of browser-supplied metadata.
 
-The hosted Supabase Auth email templates are operational configuration, not database migrations. Before deploying the OTP UI, update the production **Magic Link** and **Confirm signup** templates from `supabase/templates/magic-link.html` and `supabase/templates/confirmation.html`, including the tracked subjects, and verify that the delivered message contains `{{ .Token }}` as a six-digit code. Keep the invitation template link-based. Do not run `supabase config push` blindly: the checked-in config deliberately uses local development URLs, so reconcile the production Site URL and redirect allow-list in the Supabase dashboard first.
+The hosted Supabase Auth providers, email templates, Site URL, and redirect allow-list are operational configuration, not database migrations. Keep email confirmation enabled in production. The Magic Link template remains the email-code fallback; the Confirm signup and Reset password templates must use their intended link flows. Do not run `supabase config push` blindly: the checked-in config deliberately uses local development URLs. See [docs/production-runbook.md](docs/production-runbook.md) for exact application redirects and Google-provider setup.
 
 An account may have no enrollments. AI Creator Bootcamp initially uses `admin` enrollment. Published courses configured as `open` may be joined only through the narrow `self_enroll(course_id)` RPC; `admin` and `closed` courses cannot be self-enrolled. The schema reserves future enrollment modes without implementing payments or applications.
 
 ## Content, services, and persistence
 
-`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. AI Creator Bootcamp content remains under `src/content/ai-creator-bootcamp`, with exactly two lessons and one artifact assignment in each of eight sessions. AI Ad Studio architecture and authoring constraints live under `docs/courses/ai-ad-studio`; its typed content directory preserves the same session shape without publishing placeholder curriculum.
+`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. AI Creator Bootcamp content remains under `src/content/ai-creator-bootcamp`, with exactly two lessons and one artifact assignment in each of eight sessions. AI Ad Studio architecture and authoring constraints live under `docs/courses/ai-ad-studio`; its typed `0.2.0` curriculum preserves the same session shape while remaining draft-only.
 
 Components consume mapped application types through service interfaces:
 
-- `AuthService` — session and OTP lifecycle
+- `AuthService` — password, recovery, email-code fallback, OAuth, and session lifecycle
 - `CourseRepository` — course discovery, enrollment, and course-level state
 - `LearningRepository` — progress, labs, submissions, and review data
 - `AdminRepository` — authorized operational mutations and user-management calls
@@ -105,6 +110,7 @@ The equivalent individual commands are:
 npm run lint
 npm run build
 npm run test:ui
+npm run test:google
 npm run test:public
 npm run test:function
 npm run lint:db
@@ -145,7 +151,7 @@ The frontend is not a Cloudflare Pages project. `wrangler.jsonc` configures `art
 
 The infrastructure audit observed a feature-branch build on the production Worker service and matching feature-branch assets on the live domain. Until the Cloudflare account’s branch rules are authenticated and confirmed, treat every pushed branch as potentially production-affecting and do not push merely to obtain a preview.
 
-Required Cloudflare build variables are the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Because Vite embeds them at build time, changes require a fresh frontend build and deployment.
+Required Cloudflare build variables are the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_GOOGLE_AUTH_ENABLED`. Keep the Google flag `false` until the provider and redirects are configured and manually verified. Because Vite embeds these values at build time, changes require a fresh frontend build and deployment. The Google client secret belongs only in Google and the Supabase provider configuration—never in Cloudflare or a `VITE_` variable.
 
 Before any production mutation:
 

@@ -7,6 +7,8 @@ import { NotFoundPage } from './pages/not-found-page'
 import { PublicEntryPage } from './pages/public-entry-page'
 import { AuthenticationLoading, LoginPage } from './pages/login-page'
 import { RegisterPage } from './pages/register-page'
+import { ForgotPasswordPage } from './pages/forgot-password-page'
+import { ResetPasswordPage } from './pages/reset-password-page'
 import { LegalPage } from './pages/legal-page'
 import { ProtectedServiceBoundary } from './components/auth/protected-service-boundary'
 import { AuthenticatedRoute } from './components/auth/authenticated-route'
@@ -38,6 +40,8 @@ function App({
       <Route element={<ProtectedServiceBoundary loadServices={loadProtectedServices} />}>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route element={<AuthenticatedRoute />}>
           <Route element={<AccountBoundary />}>
             <Route

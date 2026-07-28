@@ -11,7 +11,7 @@ import { StatusBadge } from '../components/ui/status-badge'
 import { getLearningItemState } from '../content/course-content'
 import { cn } from '../lib/cn'
 import { useServices } from '../lib/services/use-services'
-import { canOpenEnrollment, hasLearningAccess, loadStudentCourseCatalog, type StudentCourseView } from '../lib/student-courses'
+import { canOpenEnrollment, getCourseItemLearningUrl, hasLearningAccess, loadStudentCourseCatalog, type StudentCourseView } from '../lib/student-courses'
 import { NotFoundPage } from './not-found-page'
 
 export function StudentCoursePage() {
@@ -25,13 +25,13 @@ export function StudentCoursePage() {
 
   useEffect(() => {
     let active = true
-    void loadStudentCourseCatalog(courses, learning)
+    void loadStudentCourseCatalog(courses, learning, profile.role)
       .then((catalog) => { if (active) setCourse(catalog.find((item) => item.access.id === courseId) ?? null) })
       .catch((caught: unknown) => {
         if (active) setError(caught instanceof Error ? caught.message : 'Unable to load this course.')
       })
     return () => { active = false }
-  }, [courseId, courses, learning])
+  }, [courseId, courses, learning, profile.role])
 
   async function selfEnroll() {
     if (!course) return
@@ -39,7 +39,7 @@ export function StudentCoursePage() {
     setError(null)
     try {
       await courses.selfEnroll(course.access.id)
-      const catalog = await loadStudentCourseCatalog(courses, learning)
+      const catalog = await loadStudentCourseCatalog(courses, learning, profile.role)
       setCourse(catalog.find((item) => item.access.id === course.access.id) ?? null)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to enroll in this course.')
@@ -54,6 +54,12 @@ export function StudentCoursePage() {
   const completedIds = new Set(course.state?.completedItemIds ?? [])
   const accessible = hasLearningAccess(course)
   const openEnrollment = canOpenEnrollment(course)
+  const directAction = course.decision.kind === 'learning' || course.decision.kind === 'preview'
+    ? course.decision
+    : null
+  const unavailableMessage = course.decision.kind === 'pending' || course.decision.kind === 'unavailable'
+    ? course.decision.message
+    : null
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -74,20 +80,20 @@ export function StudentCoursePage() {
           </div>
           <div>
             <ProgressBar label="Overall course progress" showValue value={course.progress} />
-            {accessible ? (
-              <Button className="mt-5 w-full" onClick={() => void navigate(`${course.entry.route.learningPath}/${course.nextItem.id}`)}>
-                {course.hasProgress ? 'Continue learning' : 'Start course'} <ArrowRight aria-hidden="true" className="size-4" />
+            {directAction ? (
+              <Button className="mt-5 w-full" onClick={() => void navigate(directAction.href)}>
+                {directAction.label} <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             ) : openEnrollment ? (
               <Button className="mt-5 w-full" disabled={enrolling} onClick={() => void selfEnroll()}>{enrolling ? 'Enrolling…' : 'Enroll in course'}</Button>
             ) : (
-              <p className="mt-5 rounded-control border border-border bg-card-secondary p-3 text-xs leading-5 text-muted">This course requires administrator enrollment. Your active account remains available while you wait.</p>
+              <p className="mt-5 rounded-control border border-border bg-card-secondary p-3 text-xs leading-5 text-muted">{unavailableMessage}</p>
             )}
           </div>
         </div>
       </Card>
 
-      <section aria-labelledby="course-curriculum-heading">
+      {course.access.status === 'published' ? <section aria-labelledby="course-curriculum-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="font-mono text-[10px] uppercase tracking-[0.1em] text-success">Course path</p><h2 className="mt-1 text-lg font-semibold" id="course-curriculum-heading">Curriculum</h2></div>
           <p className="text-xs text-subtle">{course.completedCount} of {course.totalCount} items complete</p>
@@ -101,14 +107,15 @@ export function StudentCoursePage() {
               </div>
               <div className="space-y-1 border-t border-border pt-2">
                 {session.items.map((item) => {
-                  const state = accessible ? getLearningItemState(course.content, item.id, completedIds) : 'locked'
+                  const itemHref = getCourseItemLearningUrl(course.entry, course.content, item.id)
+                  const state = accessible && itemHref ? getLearningItemState(course.content, item.id, completedIds) : 'locked'
                   const Icon = state === 'completed' ? Check : state === 'locked' ? LockKeyhole : item.kind === 'assignment' ? FileCheck2 : Play
                   return (
                     <button
                       className="flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-xs text-muted hover:bg-card-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={state === 'locked'}
+                      disabled={state === 'locked' || !itemHref}
                       key={item.id}
-                      onClick={() => void navigate(`${course.entry.route.learningPath}/${item.id}`)}
+                      onClick={() => { if (itemHref) void navigate(itemHref) }}
                       type="button"
                     >
                       <span className={cn('grid size-8 shrink-0 place-items-center rounded-full border border-border bg-card-secondary', state === 'completed' && 'border-success bg-success text-white', state === 'current' && 'border-ai text-ai')}><Icon aria-hidden="true" className="size-3.5" /></span>
@@ -121,7 +128,12 @@ export function StudentCoursePage() {
             </Card>
           ))}
         </div>
-      </section>
+      </section> : (
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-base font-semibold">Student learning unavailable</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">{unavailableMessage ?? 'Use the administrator preview to review this draft course.'}</p>
+        </Card>
+      )}
       <p className="text-xs leading-5 text-subtle">This course is assigned to {profile.fullName}. Progress and submissions remain private to your account.</p>
     </div>
   )

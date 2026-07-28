@@ -17,12 +17,29 @@ export interface RegistrationCodeInput {
   fullName: string
 }
 
+export interface PasswordRegistrationInput {
+  email: string
+  fullName: string
+  password: string
+}
+
+export interface PasswordRegistrationResult {
+  confirmationRequired: boolean
+}
+
 export interface AuthService {
+  beginGoogleSignIn: (destination: string) => Promise<void>
+  confirmPasswordRegistration: (email: string, token: string) => Promise<AuthUser>
   handleCallback: () => Promise<void>
   getCurrentUser: () => Promise<AuthUser | null>
   onAuthStateChange: (listener: (user: AuthUser | null) => void) => () => void
+  registerWithPassword: (input: PasswordRegistrationInput) => Promise<PasswordRegistrationResult>
+  requestPasswordReset: (email: string) => Promise<void>
+  resendPasswordRegistration: (email: string) => Promise<void>
   sendLoginCode: (email: string) => Promise<void>
   sendRegistrationCode: (input: RegistrationCodeInput) => Promise<void>
+  signInWithPassword: (email: string, password: string) => Promise<AuthUser>
+  updatePassword: (password: string) => Promise<void>
   verifyEmailCode: (email: string, token: string) => Promise<AuthUser>
   signOut: () => Promise<void>
 }

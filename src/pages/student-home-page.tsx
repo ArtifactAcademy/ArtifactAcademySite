@@ -27,19 +27,19 @@ export function StudentHomePage() {
 
   const loadCatalog = useCallback(async () => {
     setError(null)
-    const nextCatalog = await loadStudentCourseCatalog(courses, learning)
+    const nextCatalog = await loadStudentCourseCatalog(courses, learning, profile.role)
     setCatalog(nextCatalog)
-  }, [courses, learning])
+  }, [courses, learning, profile.role])
 
   useEffect(() => {
     let active = true
-    void loadStudentCourseCatalog(courses, learning)
+    void loadStudentCourseCatalog(courses, learning, profile.role)
       .then((nextCatalog) => { if (active) setCatalog(nextCatalog) })
       .catch((caught: unknown) => {
         if (active) setError(caught instanceof Error ? caught.message : 'Unable to load your courses.')
       })
     return () => { active = false }
-  }, [courses, learning])
+  }, [courses, learning, profile.role])
 
   async function enroll(course: StudentCourseView) {
     setEnrollingCourseId(course.access.id)
@@ -86,7 +86,7 @@ export function StudentHomePage() {
             lesson={continueCourse.nextItem.position}
             lessonTitle={continueCourse.nextItem.title}
             minutesRemaining={continueCourse.nextItem.durationMinutes}
-            onResume={() => void navigate(`${continueCourse.entry.route.learningPath}/${continueCourse.nextItem.id}`)}
+            onResume={() => { if (continueCourse.decision.kind === 'learning') void navigate(continueCourse.decision.href) }}
             onViewCourse={() => void navigate(continueCourse.entry.route.appPath)}
             progress={continueCourse.progress}
             session={continueCourse.nextItem.sessionNumber}

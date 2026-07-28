@@ -20,7 +20,7 @@ export interface CourseRegistryEntry {
   loadContent: () => Promise<LearningCourse>
 }
 
-const productionRegistry = {
+export const productionCourseRegistry = {
   'ai-creator-bootcamp': {
     id: 'ai-creator-bootcamp',
     title: 'AI Creator Bootcamp',
@@ -59,9 +59,9 @@ const productionRegistry = {
   },
 } satisfies Record<string, CourseRegistryEntry>
 
-export type ProductionCourseId = keyof typeof productionRegistry
+export type ProductionCourseId = keyof typeof productionCourseRegistry
 
-const testRegistry: Record<string, CourseRegistryEntry> = import.meta.env.MODE === 'test'
+const testRegistry: Record<string, CourseRegistryEntry> = import.meta.env?.MODE === 'test'
   ? {
       'artifact-workflows-lab': {
         id: 'artifact-workflows-lab',
@@ -85,7 +85,7 @@ const testRegistry: Record<string, CourseRegistryEntry> = import.meta.env.MODE =
   : {}
 
 export const courseRegistry: Readonly<Record<string, CourseRegistryEntry>> = {
-  ...productionRegistry,
+  ...productionCourseRegistry,
   ...testRegistry,
 }
 

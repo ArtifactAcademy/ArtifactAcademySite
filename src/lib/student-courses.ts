@@ -1,14 +1,23 @@
 import { getCourseRegistryEntry } from '../content/course-registry'
-import { getLearningItems } from '../content/course-content'
+import { getLearningItem, getLearningItems } from '../content/course-content'
 import type { CourseRegistryEntry } from '../content/course-registry'
 import type { LearningCourse, LearningItem } from '../content/types'
 import type {
   CourseAccess,
   CourseEnrollment,
   CourseRepository,
+  EnrollmentStatus,
   LearningRepository,
+  ProfileRole,
   StudentCourseState,
 } from './services/types'
+
+export type CourseAccessDecision =
+  | { kind: 'learning'; href: string; label: 'Start course' | 'Continue learning' }
+  | { kind: 'preview'; href: string; label: 'Preview draft course' }
+  | { kind: 'enroll'; label: 'Enroll in course' }
+  | { kind: 'pending'; message: string }
+  | { kind: 'unavailable'; message: string }
 
 export interface StudentCourseView {
   access: CourseAccess
@@ -17,6 +26,7 @@ export interface StudentCourseView {
   entry: CourseRegistryEntry
   state: StudentCourseState | null
   completedCount: number
+  decision: CourseAccessDecision
   hasProgress: boolean
   nextItem: LearningItem
   progress: number
@@ -26,6 +36,7 @@ export interface StudentCourseView {
 export async function loadStudentCourseCatalog(
   courses: CourseRepository,
   learning: LearningRepository,
+  role: ProfileRole,
 ) {
   const [accessRecords, enrollments] = await Promise.all([
     courses.listCourses(),
@@ -49,6 +60,18 @@ export async function loadStudentCourseCatalog(
       || (state?.completedLabIds.length ?? 0) > 0
       || Object.values(state?.submissions ?? {}).some(Boolean)
 
+    const learningUrl = getCourseItemLearningUrl(entry, content, nextItem.id)
+    if (!learningUrl) return null
+    const decision = resolveCourseAccess({
+      courseId: access.id,
+      enrollmentMode: access.enrollmentMode,
+      enrollmentStatus: state?.enrollmentStatus ?? enrollment?.status ?? null,
+      hasProgress,
+      learningUrl,
+      role,
+      status: access.status,
+    })
+
     return {
       access,
       content,
@@ -56,6 +79,7 @@ export async function loadStudentCourseCatalog(
       entry,
       state,
       completedCount,
+      decision,
       hasProgress,
       nextItem,
       progress: items.length ? Math.round((completedCount / items.length) * 100) : 0,
@@ -67,12 +91,60 @@ export async function loadStudentCourseCatalog(
 }
 
 export function canOpenEnrollment(view: StudentCourseView) {
-  return view.access.status === 'published'
-    && view.access.enrollmentMode === 'open'
-    && view.enrollment?.status !== 'active'
-    && view.enrollment?.status !== 'completed'
+  return view.decision.kind === 'enroll'
 }
 
 export function hasLearningAccess(view: StudentCourseView) {
-  return view.enrollment?.status === 'active' || view.enrollment?.status === 'completed'
+  return view.decision.kind === 'learning'
+}
+
+export function getCourseItemLearningUrl(
+  entry: CourseRegistryEntry,
+  course: LearningCourse,
+  itemId: string,
+) {
+  if (entry.id !== course.id || !getLearningItem(course, itemId)) return null
+  return `${entry.route.learningPath}/${itemId}`
+}
+
+export function resolveCourseAccess({
+  courseId,
+  enrollmentMode,
+  enrollmentStatus,
+  hasProgress,
+  learningUrl,
+  role,
+  status,
+}: {
+  courseId: string
+  enrollmentMode: CourseAccess['enrollmentMode']
+  enrollmentStatus: EnrollmentStatus | null
+  hasProgress: boolean
+  learningUrl: string
+  role: ProfileRole
+  status: CourseAccess['status']
+}): CourseAccessDecision {
+  if (status === 'draft') {
+    if (role === 'admin') {
+      return { kind: 'preview', href: `/admin/courses/${courseId}/preview`, label: 'Preview draft course' }
+    }
+    return { kind: 'unavailable', message: 'This course is not available to students while it is in draft.' }
+  }
+
+  if (status === 'archived') {
+    return { kind: 'unavailable', message: 'This course is archived. Your existing progress and submissions are preserved.' }
+  }
+
+  if (enrollmentStatus === 'active' || enrollmentStatus === 'completed') {
+    return { kind: 'learning', href: learningUrl, label: hasProgress ? 'Continue learning' : 'Start course' }
+  }
+
+  if (enrollmentMode === 'open') return { kind: 'enroll', label: 'Enroll in course' }
+
+  return {
+    kind: 'pending',
+    message: enrollmentMode === 'admin'
+      ? 'This course requires administrator enrollment. Your active account remains available while you wait.'
+      : 'Learning access is not currently available for this course.',
+  }
 }

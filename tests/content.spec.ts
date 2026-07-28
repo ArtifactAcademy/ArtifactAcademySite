@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { learningCourse as adStudioCourse } from '../src/content/ai-ad-studio/course'
 import { learningCourse as bootcampCourse } from '../src/content/ai-creator-bootcamp/course'
+import { getLearningItem, getLearningItems } from '../src/content/course-content'
+import { productionCourseRegistry } from '../src/content/course-registry'
 import type { ArtifactAssignmentBlock, PromptBlockContent } from '../src/content/types'
+import { safeInternalDestination } from '../src/lib/auth'
+import { getCourseItemLearningUrl, resolveCourseAccess } from '../src/lib/student-courses'
 import { createInitialTestStore } from '../src/lib/testing/in-memory-services'
 
 const sessionIds = Array.from({ length: 8 }, (_, index) => `ai-ad-studio-session-${String(index + 1).padStart(2, '0')}`)
@@ -112,4 +116,66 @@ test('AI Creator Bootcamp keeps its compatible eight-session typed structure', (
     expect(session.items.map((item) => item.kind)).toEqual(['lesson', 'lesson', 'assignment'])
     expect(session.items.every((item) => item.durationMinutes > 0 && item.blocks.length > 0)).toBe(true)
   }
+})
+
+test('every production registry entry loads matching typed content and valid learning routes', async () => {
+  for (const entry of Object.values(productionCourseRegistry)) {
+    const course = await entry.loadContent()
+    expect(course.id).toBe(entry.id)
+    expect(entry.route.appPath).toBe(`/app/courses/${entry.id}`)
+    expect(entry.route.learningPath).toBe(`/learn/${entry.id}`)
+
+    for (const item of getLearningItems(course)) {
+      expect(getLearningItem(course, item.id)).toBe(item)
+      const url = getCourseItemLearningUrl(entry, course, item.id)
+      expect(url).toBe(`/learn/${entry.id}/${item.id}`)
+      const [, routeKind, routeCourseId, routeItemId] = url?.split('/') ?? []
+      expect(routeKind).toBe('learn')
+      expect(routeCourseId).toBe(entry.id)
+      expect(getLearningItem(course, routeItemId)).toBe(item)
+    }
+
+    expect(getCourseItemLearningUrl(entry, course, 'not-an-item')).toBeNull()
+  }
+})
+
+test('the shared course-access decision keeps published, draft, and archived navigation coherent', () => {
+  const common = {
+    courseId: 'ai-ad-studio',
+    enrollmentMode: 'admin' as const,
+    hasProgress: false,
+    learningUrl: '/learn/ai-ad-studio/ai-ad-studio-session-01-lesson-01',
+  }
+
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'active', role: 'student', status: 'published' })).toEqual({
+    kind: 'learning',
+    href: common.learningUrl,
+    label: 'Start course',
+  })
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'active', hasProgress: true, role: 'student', status: 'published' })).toEqual({
+    kind: 'learning',
+    href: common.learningUrl,
+    label: 'Continue learning',
+  })
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'completed', role: 'student', status: 'published' }).kind).toBe('learning')
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'active', role: 'admin', status: 'draft' })).toEqual({
+    kind: 'preview',
+    href: '/admin/courses/ai-ad-studio/preview',
+    label: 'Preview draft course',
+  })
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'active', role: 'student', status: 'draft' }).kind).toBe('unavailable')
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'active', role: 'instructor', status: 'draft' }).kind).toBe('unavailable')
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: 'completed', role: 'student', status: 'archived' }).kind).toBe('unavailable')
+  expect(resolveCourseAccess({ ...common, enrollmentMode: 'open', enrollmentStatus: null, role: 'student', status: 'published' })).toEqual({
+    kind: 'enroll',
+    label: 'Enroll in course',
+  })
+  expect(resolveCourseAccess({ ...common, enrollmentStatus: null, role: 'student', status: 'published' }).kind).toBe('pending')
+})
+
+test('authentication redirects accept only normalized internal destinations', () => {
+  expect(safeInternalDestination('/app/courses/ai-creator-bootcamp?tab=progress')).toBe('/app/courses/ai-creator-bootcamp?tab=progress')
+  expect(safeInternalDestination('https://example.com')).toBe('/app')
+  expect(safeInternalDestination('//example.com')).toBe('/app')
+  expect(safeInternalDestination('/\\example.com')).toBe('/app')
 })

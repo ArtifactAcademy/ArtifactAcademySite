@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: 'public-no-env.spec.ts',
+  testIgnore: ['public-no-env.spec.ts', 'google-auth-enabled.spec.ts'],
   outputDir: 'test-results',
   fullyParallel: false,
   workers: 1,

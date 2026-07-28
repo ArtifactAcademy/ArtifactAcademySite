@@ -13,7 +13,7 @@ src/
     course-registry.ts               database course ID to typed content/presentation mapping
     ai-creator-bootcamp/             course and eight session modules
   components/
-    auth/                            session, OTP, and reusable route guards
+    auth/                            session, password, recovery, OTP fallback, and route guards
     marketing/                       public editorial sections and waitlist
     ui/                              reusable design-system primitives
     academy/                         student home and learning-domain patterns
@@ -39,8 +39,10 @@ supabase/
 Public routes render without initializing protected repositories wherever possible:
 
 - `/` — marketing and waitlist
-- `/register` — account registration and OTP verification
-- `/login` — existing-account OTP login
+- `/register` — password registration and email-confirmation handoff
+- `/login` — password login, optional Google OAuth, and email-code fallback
+- `/forgot-password` — neutral recovery request
+- `/reset-password` — recovery-session password update
 - `/privacy` and `/terms` — legal notices
 
 Authenticated student routes:
@@ -79,7 +81,7 @@ Legacy one-segment `/learn/:lessonId` links conflict syntactically with the new 
 
 Pages and components depend on mapped application types, never raw Supabase response shapes, table names, or RLS details.
 
-- `AuthService` owns session restoration, registration/login OTP sends, OTP verification, resend behavior, profile creation assurance, and sign-out.
+- `AuthService` owns session restoration, password registration/login/update/reset, email-code fallback, Google OAuth initiation, callback exchange, and sign-out.
 - `CourseRepository` owns published access-configuration reads, enrolled-course summaries, open-course discovery, and the narrow self-enrollment operation.
 - `LearningRepository` owns progress, lab completion, lesson completion, submissions, and mapped review state.
 - `AdminRepository` owns administrator course/enrollment mutations, audit reads, and calls to the `admin-users` server boundary.
@@ -91,15 +93,18 @@ The in-memory UI adapter is selected only by `vite build --mode test`, is remove
 
 ## Authentication and profile lifecycle
 
-The browser uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Passwordless email authentication uses a six-digit OTP in the same browser.
+The browser uses only `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and the public `VITE_GOOGLE_AUTH_ENABLED` build flag. Google client secrets never enter browser or Cloudflare build configuration.
 
 Registration and login differ intentionally:
 
-- `/register` calls OTP sign-in with account creation enabled, carries only safe display metadata such as `full_name`, verifies the code, ensures the trigger-created profile exists, and enters `/app`;
-- `/login` calls OTP sign-in with account creation disabled, verifies the code, and restores the originally requested route or `/app`;
+- `/register` calls Supabase password sign-up, carries only safe display metadata such as `full_name`, preserves production email confirmation, and never accepts a role, status, or enrollment from browser input;
+- `/login` uses password sign-in by default, restores a validated internal destination, and retains a six-digit email-code path with account creation disabled;
+- `/forgot-password` requests Supabase recovery email with a neutral response, while `/reset-password` exchanges the PKCE callback, updates the authenticated user’s password, clears callback parameters, and signs out to a clean login;
+- `/app/profile` lets any authenticated account set or change its password, including an existing email-code-only account, without changing its Auth user ID or application records;
+- Google OAuth is hidden unless its public build flag is true, requests only `openid email profile`, and returns through the same callback boundary with a validated internal destination;
 - existing sessions remain valid, and callback/verification behavior stays behind a dedicated auth boundary instead of being mixed into marketing layout.
 
-Supabase email templates are a separate hosted Auth configuration surface. The tracked Magic Link and Confirm signup templates render `{{ .Token }}` for the same-browser six-digit flow, while invitations remain link-based. Database migration and Edge Function deployment do not publish these templates; production operators must reconcile the hosted Site URL/redirect allow-list and apply the tracked templates before shipping the OTP UI. A blanket config push is unsafe while local development URLs remain in `supabase/config.toml`.
+Supabase providers, email templates, password policy, Site URL, and redirect allow-list are separate hosted Auth configuration surfaces. Database migrations and Edge Function deployment do not publish them. Production keeps email confirmation enabled; Magic Link supports the six-digit fallback, while confirmation, recovery, and invitation messages remain link-based. A blanket config push is unsafe while local development URLs remain in `supabase/config.toml`; the exact production values are recorded in `docs/production-runbook.md`.
 
 The `auth.users` trigger always creates a `student`, `active` profile. It never derives `role` or `account_status` from registration metadata. Profiles support `student`, `instructor`, and `admin` roles; `active` and `suspended` account states; onboarding completion; and timestamps. Students may update only permitted self-service display/onboarding fields.
 
@@ -107,7 +112,7 @@ The `auth.users` trigger always creates a `student`, `active` profile. It never 
 
 The `courses` table contains access and publishing configuration only: stable ID, `draft`/`published`/`archived` status, `admin`/`open`/`closed` enrollment mode, content key/version, ordering, and timestamps. The initial row is `ai-creator-bootcamp`, published with administrator enrollment.
 
-The typed `courseRegistry` uses the same course ID as its key. Registry entries own title, short description, visual treatment, route metadata, and a typed content loader. A database row without a registry entry can be managed operationally but cannot expose missing lesson content; a registry entry without permitted database access is not enrollable or learnable.
+The typed `courseRegistry` uses the same course ID as its key. Registry entries own title, short description, visual treatment, route metadata, and a typed content loader. A database row without a registry entry can be managed operationally but cannot expose missing lesson content; a registry entry without permitted database access is not enrollable or learnable. A shared course-access decision combines database status, enrollment, role, progress, and validated registry/item routes. Cards, details, curriculum actions, and the learning guard consume that decision so draft or archived status cannot produce a student learning action.
 
 Lesson bodies remain in Git. AI Creator Bootcamp keeps exactly eight sessions, two lessons and one artifact assignment per session, including existing stable item IDs so progress and submissions remain valid. There is no lesson CMS.
 

@@ -9,6 +9,9 @@ import { StatusBadge } from '../ui/status-badge'
 export function EnrolledCourseCard({ course }: { course: StudentCourseView }) {
   const navigate = useNavigate()
   const completed = course.enrollment?.status === 'completed' || course.progress === 100
+  const action = course.decision.kind === 'preview'
+    ? course.decision
+    : { href: course.entry.route.appPath, label: course.decision.kind === 'unavailable' ? 'View course status' : 'View course' }
 
   return (
     <Card className="flex h-full flex-col p-5">
@@ -32,8 +35,8 @@ export function EnrolledCourseCard({ course }: { course: StudentCourseView }) {
         <span>{course.completedCount} of {course.totalCount} items</span>
         <span>{course.progress}%</span>
       </div>
-      <Button className="mt-5 w-full" onClick={() => void navigate(course.entry.route.appPath)} variant="secondary">
-        View course <ArrowRight aria-hidden="true" className="size-4" />
+      <Button className="mt-5 w-full" onClick={() => void navigate(action.href)} variant="secondary">
+        {action.label} <ArrowRight aria-hidden="true" className="size-4" />
       </Button>
     </Card>
   )

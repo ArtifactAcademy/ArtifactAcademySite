@@ -3,12 +3,14 @@ import { Navigate, Outlet, useParams } from 'react-router'
 import { getCourseRegistryEntry } from '../../content/course-registry'
 import { getLearningItems } from '../../content/course-content'
 import type { LearningCourse, LearningSubmission } from '../../content/types'
+import { getCourseItemLearningUrl, resolveCourseAccess } from '../../lib/student-courses'
 import { useServices } from '../../lib/services/use-services'
 import type { StudentCourseState } from '../../lib/services/types'
 import { AccessPendingPage } from '../../pages/access-pending-page'
 import { AuthenticationLoading } from '../../pages/login-page'
 import { NotFoundPage } from '../../pages/not-found-page'
 import { EnrollmentContext, type EnrollmentContextValue } from './enrollment-context'
+import { useAccount } from './use-account'
 
 interface LoadedCourse {
   content: LearningCourse
@@ -23,6 +25,7 @@ export function EnrollmentGuard() {
 
 function CourseEnrollmentGuard({ courseId }: { courseId: string }) {
   const { courses, learning } = useServices()
+  const { profile } = useAccount()
   const entry = getCourseRegistryEntry(courseId)
   const [loaded, setLoaded] = useState<LoadedCourse | null>(null)
   const [legacyRedirect, setLegacyRedirect] = useState<string | null>(null)
@@ -48,8 +51,26 @@ function CourseEnrollmentGuard({ courseId }: { courseId: string }) {
     void courses.listCourses()
       .then(async (accessRecords) => {
         const access = accessRecords.find((course) => course.id === entry.id)
-        if (!access || access.status !== 'published') return null
+        if (!access) return null
         const [content, state] = await Promise.all([entry.loadContent(), learning.loadCourseState(entry.id)])
+        const completedIds = new Set(state.completedItemIds)
+        const items = getLearningItems(content)
+        const currentItem = items.find((item) => !completedIds.has(item.id)) ?? items.at(-1)
+        const learningUrl = currentItem ? getCourseItemLearningUrl(entry, content, currentItem.id) : null
+        if (!learningUrl) throw new Error('This course has no valid learning route.')
+        const hasProgress = state.completedItemIds.length > 0
+          || state.completedLabIds.length > 0
+          || Object.values(state.submissions).some(Boolean)
+        const decision = resolveCourseAccess({
+          courseId: access.id,
+          enrollmentMode: access.enrollmentMode,
+          enrollmentStatus: state.enrollmentStatus,
+          hasProgress,
+          learningUrl,
+          role: profile.role,
+          status: access.status,
+        })
+        if (decision.kind === 'preview' || decision.kind === 'unavailable') return null
         return { content, state }
       })
       .then((result) => {
@@ -70,7 +91,7 @@ function CourseEnrollmentGuard({ courseId }: { courseId: string }) {
       })
 
     return () => { active = false }
-  }, [courseId, courses, entry, learning])
+  }, [courseId, courses, entry, learning, profile.role])
 
   const value = useMemo<EnrollmentContextValue | null>(() => {
     if (!entry || !loaded) return null

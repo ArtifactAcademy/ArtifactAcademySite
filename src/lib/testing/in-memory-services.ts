@@ -31,6 +31,11 @@ export interface TestStudent {
 export interface TestStore {
   currentUserKey: TestUserKey | null
   pendingAuth: { email: string; mode: 'login' | 'register'; fullName?: string } | null
+  pendingPasswordRegistration: { email: string; fullName: string; password: string } | null
+  passwordResetEmail: string | null
+  passwordRecoveryActive: boolean
+  passwords: Partial<Record<TestUserKey, string>>
+  oauthDestination: string | null
   students: Record<TestUserKey, TestStudent>
   courses: CourseAccess[]
   onboardingResult: 'success' | 'server-error'
@@ -39,6 +44,9 @@ export interface TestStore {
 }
 
 export interface ArtifactAcademyTestHarness {
+  authSnapshot: (user: TestUserKey) => { hasPassword: boolean; oauthDestination: string | null; passwordResetEmail: string | null }
+  beginPasswordRecovery: (user: TestUserKey) => void
+  confirmPasswordRegistration: () => void
   reset: () => void
   signInAs: (user: TestUserKey) => void
   signOut: () => void
@@ -46,6 +54,7 @@ export interface ArtifactAcademyTestHarness {
   seedSubmission: (user: TestUserKey, assignmentId: string, submission: LearningSubmission, courseId?: string) => void
   setAccountStatus: (user: TestUserKey, status: StudentProfile['accountStatus']) => void
   setCourseStatus: (courseId: string, status: CourseAccess['status']) => void
+  setEnrollment: (user: TestUserKey, courseId: string, status: CourseEnrollment['status']) => void
   setOnboardingResult: (result: TestStore['onboardingResult']) => void
   setRole: (user: TestUserKey, role: StudentProfile['role']) => void
   setWaitlistResult: (result: TestStore['waitlistResult']) => void
@@ -126,6 +135,18 @@ export function createInitialTestStore(): TestStore {
   return {
     currentUserKey: null,
     pendingAuth: null,
+    pendingPasswordRegistration: null,
+    passwordResetEmail: null,
+    passwordRecoveryActive: false,
+    passwords: {
+      enrolled: 'Learning1234',
+      'student-b': 'Creator1234',
+      suspended: 'Suspended1234',
+      admin: 'Administrator1234',
+      'suspended-admin': 'Administrator1234',
+      instructor: 'Instructor1234',
+    },
+    oauthDestination: null,
     onboardingResult: 'success',
     waitlistResult: 'success',
     waitlistSignups: [],
@@ -213,9 +234,50 @@ export function createInMemoryAppServices(): AppServices {
 
   const services: AppServices = {
     auth: {
+      beginGoogleSignIn(destination) {
+        store.oauthDestination = destination.startsWith('/') && !destination.startsWith('//') ? destination : '/app'
+        persist()
+        return Promise.resolve()
+      },
+      confirmPasswordRegistration(email, token) {
+        const pending = store.pendingPasswordRegistration
+        if (token !== testVerificationCode || pending?.email !== email.toLowerCase()) {
+          return Promise.reject(new Error('The confirmation code is invalid or expired.'))
+        }
+        const next = store.students.registered
+        next.user.email = pending.email
+        next.profile.fullName = pending.fullName
+        next.profile.onboardingCompletedAt = null
+        next.enrollments = []
+        next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+        store.passwords.registered = pending.password
+        store.pendingPasswordRegistration = null
+        store.currentUserKey = 'registered'
+        persist()
+        emitAuthChange()
+        return Promise.resolve(next.user)
+      },
       handleCallback: () => Promise.resolve(),
       getCurrentUser: () => Promise.resolve(store.currentUserKey ? store.students[store.currentUserKey].user : null),
       onAuthStateChange(listener) { authListeners.add(listener); return () => authListeners.delete(listener) },
+      registerWithPassword({ email, fullName, password }) {
+        const normalizedEmail = email.toLowerCase()
+        const existing = Object.values(store.students).some((value) => value.user.email.toLowerCase() === normalizedEmail)
+        store.pendingPasswordRegistration = existing ? null : { email: normalizedEmail, fullName: fullName.trim(), password }
+        persist()
+        return Promise.resolve({ confirmationRequired: true })
+      },
+      requestPasswordReset(email) {
+        store.passwordResetEmail = email.toLowerCase()
+        persist()
+        return Promise.resolve()
+      },
+      resendPasswordRegistration(email) {
+        if (store.pendingPasswordRegistration?.email !== email.toLowerCase()) {
+          return Promise.reject(new Error('Registration confirmation is unavailable.'))
+        }
+        return Promise.resolve()
+      },
       sendLoginCode(email) {
         const match = Object.entries(store.students).find(([, value]) => value.user.email.toLowerCase() === email.toLowerCase())
         if (!match) return Promise.reject(new Error('No account exists for this email. Create an account first.'))
@@ -225,6 +287,23 @@ export function createInMemoryAppServices(): AppServices {
       },
       sendRegistrationCode({ email, fullName }) {
         store.pendingAuth = { email: email.toLowerCase(), fullName, mode: 'register' }
+        persist()
+        return Promise.resolve()
+      },
+      signInWithPassword(email, password) {
+        const match = Object.entries(store.students).find(([key, value]) => (
+          value.user.email.toLowerCase() === email.toLowerCase() && store.passwords[key as TestUserKey] === password
+        ))
+        if (!match) return Promise.reject(new Error('Invalid login credentials'))
+        store.currentUserKey = match[0] as TestUserKey
+        persist()
+        emitAuthChange()
+        return Promise.resolve(currentStudent().user)
+      },
+      updatePassword(password) {
+        if (!store.currentUserKey) return Promise.reject(new Error('You must be signed in.'))
+        store.passwords[store.currentUserKey] = password
+        store.passwordRecoveryActive = false
         persist()
         return Promise.resolve()
       },
@@ -349,6 +428,34 @@ export function createInMemoryAppServices(): AppServices {
   }
 
   window.__ARTIFACT_ACADEMY_TEST__ = {
+    authSnapshot(user) {
+      return {
+        hasPassword: Boolean(store.passwords[user]),
+        oauthDestination: store.oauthDestination,
+        passwordResetEmail: store.passwordResetEmail,
+      }
+    },
+    beginPasswordRecovery(user) {
+      store.currentUserKey = user
+      store.passwordRecoveryActive = true
+      persist()
+      emitAuthChange()
+    },
+    confirmPasswordRegistration() {
+      const pending = store.pendingPasswordRegistration
+      if (!pending) return
+      const next = store.students.registered
+      next.user.email = pending.email
+      next.profile.fullName = pending.fullName
+      next.profile.onboardingCompletedAt = null
+      next.enrollments = []
+      next.learning = { [bootcampId]: emptyLearningState(), [aiAdStudioId]: emptyLearningState(), [workflowCourseId]: emptyLearningState() }
+      store.passwords.registered = pending.password
+      store.pendingPasswordRegistration = null
+      store.currentUserKey = 'registered'
+      persist()
+      emitAuthChange()
+    },
     reset() { store = createInitialTestStore(); persist(); emitAuthChange() },
     signInAs(user) { store.currentUserKey = user; persist(); emitAuthChange() },
     signOut() { store.currentUserKey = null; persist(); emitAuthChange() },
@@ -363,6 +470,17 @@ export function createInMemoryAppServices(): AppServices {
     seedSubmission(user, assignmentId, submission, courseId = bootcampId) { learningState(store.students[user], courseId).submissions[assignmentId] = structuredClone(submission); persist() },
     setAccountStatus(user, status) { store.students[user].profile.accountStatus = status; persist() },
     setCourseStatus(courseId, status) { const course = store.courses.find((item) => item.id === courseId); if (course) course.status = status; persist() },
+    setEnrollment(user, courseId, status) {
+      const target = store.students[user]
+      let current = enrollmentFor(target, courseId)
+      if (!current) {
+        current = enrollment(target.user.id, courseId)
+        target.enrollments.push(current)
+      }
+      current.status = status
+      current.updatedAt = new Date().toISOString()
+      persist()
+    },
     setOnboardingResult(result) { store.onboardingResult = result; persist() },
     setRole(user, role) { store.students[user].profile.role = role; persist() },
     setWaitlistResult(result) { store.waitlistResult = result; persist() },

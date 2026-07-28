@@ -40,6 +40,9 @@ jobs:
       - name: Run application UI tests
         run: npm run test:ui
 
+      - name: Run Google-auth enablement tests
+        run: npm run test:google
+
       - name: Run public-route tests
         run: npm run test:public
 

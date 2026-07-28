@@ -111,7 +111,7 @@ The typed `courseRegistry` uses the same course ID as its key. Registry entries 
 
 Lesson bodies remain in Git. AI Creator Bootcamp keeps exactly eight sessions, two lessons and one artifact assignment per session, including existing stable item IDs so progress and submissions remain valid. There is no lesson CMS.
 
-AI Ad Studio is registered as `ai-ad-studio` with a draft/admin-enrollment database row. Its eight session modules contain only typed two-lesson/one-artifact scaffolds until curriculum review is complete. Empty blocks, zero durations, and scaffold titles are publication blockers; administrators may inspect them through the read-only preview without exposing them to students.
+AI Ad Studio is registered as `ai-ad-studio` with a draft/admin-enrollment database row and typed curriculum version `0.2.0`. Its eight populated session modules each contain two lessons and one artifact assignment with stable IDs. Administrators may inspect the complete curriculum and configured external submission fields through the read-only preview without exposing the draft course to students or creating learning state.
 
 ## Enrollment and learning state
 

@@ -155,7 +155,7 @@ export function createInitialTestStore(): TestStore {
         status: 'draft',
         enrollmentMode: 'admin',
         contentKey: aiAdStudioId,
-        contentVersion: '0.1.0',
+        contentVersion: '0.2.0',
         sortOrder: 20,
         createdAt: initialTimestamp,
         updatedAt: initialTimestamp,

@@ -107,6 +107,25 @@ export function ArtifactSubmission({ assignment, submission, onSubmit, preview =
         </FeedbackBanner>
       )}
 
+      {canEdit && preview && (
+        <Card className="p-5">
+          <h3 className="text-sm font-semibold">Configured submission inputs</h3>
+          <p className="mt-1 text-xs leading-5 text-muted">These disabled fields show exactly what students will be asked to submit.</p>
+          <div className="mt-4 space-y-4">
+            {submissionFields.map((field) => (
+              <SubmissionField
+                disabled
+                fieldId={field.id}
+                key={field.id}
+                onChange={() => undefined}
+                required={field.required ?? false}
+                value=""
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+
       {canEdit && !preview && (
         <Card className="p-5">
           <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
@@ -132,11 +151,13 @@ export function ArtifactSubmission({ assignment, submission, onSubmit, preview =
 }
 
 function SubmissionField({
+  disabled = false,
   fieldId,
   onChange,
   required = false,
   value,
 }: {
+  disabled?: boolean
   fieldId: SubmissionFieldId
   onChange: (value: string) => void
   required?: boolean
@@ -153,6 +174,7 @@ function SubmissionField({
       {presentation.input === 'textarea' ? (
         <textarea
           className="mt-2 min-h-28 w-full resize-y rounded-control border border-border-strong bg-background px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-subtle"
+          disabled={disabled}
           id={inputId}
           onChange={(event) => onChange(event.target.value)}
           placeholder={presentation.placeholder}
@@ -162,6 +184,7 @@ function SubmissionField({
       ) : (
         <input
           className="mt-2 h-10 w-full rounded-control border border-border-strong bg-background px-3 text-sm text-foreground placeholder:text-subtle"
+          disabled={disabled}
           id={inputId}
           onChange={(event) => onChange(event.target.value)}
           placeholder={presentation.placeholder}

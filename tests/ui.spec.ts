@@ -321,7 +321,7 @@ test('draft registered courses stay invisible and inaccessible to ordinary stude
 
   await page.goto(`/learn/${aiAdStudioId}/${aiAdStudioFirstItemId}`)
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-  await expect(page.getByText('Lesson 1 — curriculum pending')).toHaveCount(0)
+  await expect(page.getByText('Product Idea Sprint')).toHaveCount(0)
 })
 
 test('profile updates persist and expose controlled role and account status', async ({ page }) => {
@@ -519,6 +519,7 @@ test('administrator routes reject students and suspended administrators', async 
 })
 
 test('an administrator can resolve and preview a draft registered course without creating learning state', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await signInAs(page, 'admin')
   await page.goto('/admin/courses')
   const courseHeading = page.getByRole('heading', { name: 'AI Ad Studio: Invent a Product, Build Its World, Launch It' })
@@ -529,15 +530,47 @@ test('an administrator can resolve and preview a draft registered course without
   await expect(page).toHaveURL(new RegExp(`/admin/courses/${aiAdStudioId}/preview$`))
   await expect(page.getByRole('heading', { level: 1, name: 'AI Ad Studio: Invent a Product, Build Its World, Launch It' })).toBeVisible()
   await expect(page.getByText(/Administrator preview mode is read-only/i)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Curriculum not authored' })).toBeVisible()
-  await expect(page.getByText('Session 8', { exact: true })).toBeVisible()
+  await expect(page.getByText('ai-ad-studio · ai-ad-studio@0.2.0')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Product Idea Sprint' })).toBeVisible()
+  for (let sessionNumber = 1; sessionNumber <= 8; sessionNumber += 1) {
+    await expect(page.getByText(`Session ${sessionNumber}`, { exact: true })).toBeVisible()
+  }
+  const productIdeaPrompt = page.locator('pre').filter({ hasText: 'Generate 10 fictional product ideas.' })
+  await expect(productIdeaPrompt).toContainText('[INTERESTS]')
+  await productIdeaPrompt.locator('..').getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(productIdeaPrompt.locator('..').getByRole('button', { name: 'Copy prompt' })).toContainText('Copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Generate 10 fictional product ideas.')
+
+  await page.getByRole('link', { name: 'Product Passport', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/courses/${aiAdStudioId}/preview/ai-ad-studio-session-01-artifact$`))
+  await expect(page.getByRole('heading', { name: 'Configured submission inputs' })).toBeVisible()
+  await expect(page.getByLabel('Image URL')).toBeDisabled()
+  await expect(page.getByLabel('Live artifact URL')).toBeDisabled()
+  await expect(page.getByLabel('Note for your instructor')).toBeDisabled()
   await expect(page.getByRole('button', { name: /complete|submit/i })).toHaveCount(0)
+  await expectNoHorizontalOverflow(page)
 
   const snapshot = await page.evaluate((nextCourseId) => window.__ARTIFACT_ACADEMY_TEST__.snapshot('admin', nextCourseId), aiAdStudioId)
   expect(snapshot.progress.completedItemIds).toEqual([])
   expect(snapshot.progress.completedLabIds).toEqual([])
   expect(snapshot.submissions).toEqual({})
 })
+
+for (const viewport of [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 960 },
+] as const) {
+  test(`AI Ad Studio administrator preview is overflow-free at ${viewport.name} width`, async ({ page }) => {
+    const runtimeErrors = collectRuntimeErrors(page)
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await signInAs(page, 'admin')
+    await page.goto(`/admin/courses/${aiAdStudioId}/preview/${aiAdStudioFirstItemId}`)
+    await expect(page.getByRole('heading', { level: 2, name: 'Product Idea Sprint' })).toBeVisible()
+    await expect(page.getByText('[INTERESTS]', { exact: false })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    expect(runtimeErrors).toEqual([])
+  })
+}
 
 test('an active instructor can review submissions without gaining administrator access', async ({ page }) => {
   await signInAs(page, 'instructor')

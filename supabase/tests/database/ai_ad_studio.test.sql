@@ -20,7 +20,7 @@ select is(
     from public.courses
     where id = 'ai-ad-studio'
   ),
-  'ai-ad-studio:0.1.0',
+  'ai-ad-studio:0.2.0',
   'the database access row points to the matching typed content version'
 );
 

@@ -76,7 +76,7 @@ export function AdminCoursePreviewPage() {
 
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <Card className="p-3 lg:sticky lg:top-20">
-          <h2 className="px-2 py-2 text-sm font-semibold">Typed course scaffold</h2>
+          <h2 className="px-2 py-2 text-sm font-semibold">Course curriculum</h2>
           <div className="space-y-3">
             {loaded.content.sessions.map((session) => (
               <section key={session.id}>

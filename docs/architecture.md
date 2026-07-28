@@ -57,6 +57,7 @@ Operational routes are lazy-loaded behind authentication and database-controlled
 - `/admin/users`
 - `/admin/courses`
 - `/admin/courses/:courseId`
+- `/admin/courses/:courseId/preview/:itemId?`
 - `/admin/enrollments`
 - `/admin/submissions`
 
@@ -69,6 +70,8 @@ Reusable guards compose rather than duplicating policy logic:
 3. the enrollment guard requires an active account, a published registered course, and an active enrollment;
 4. the administrator guard requires an active profile with the `admin` role, while the narrow submissions boundary also accepts an active `instructor`;
 5. suspended and forbidden states explain why access stopped without leaking protected records.
+
+The course preview route is administrator-only and loads registered typed content without an enrollment context. It renders learning blocks in an explicit read-only state and never calls progress, lab-completion, or submission repository methods. Preview therefore does not change a draft course status and cannot create student learning state.
 
 Legacy one-segment `/learn/:lessonId` links conflict syntactically with the new course entry route. The route resolver first treats a segment as a registered course ID, then maps known legacy item IDs to their owning course and canonical two-segment URL. Unknown values fail closed.
 
@@ -108,6 +111,8 @@ The typed `courseRegistry` uses the same course ID as its key. Registry entries 
 
 Lesson bodies remain in Git. AI Creator Bootcamp keeps exactly eight sessions, two lessons and one artifact assignment per session, including existing stable item IDs so progress and submissions remain valid. There is no lesson CMS.
 
+AI Ad Studio is registered as `ai-ad-studio` with a draft/admin-enrollment database row. Its eight session modules contain only typed two-lesson/one-artifact scaffolds until curriculum review is complete. Empty blocks, zero durations, and scaffold titles are publication blockers; administrators may inspect them through the read-only preview without exposing them to students.
+
 ## Enrollment and learning state
 
 An authenticated user can have zero, one, or many enrollment rows. Each row records user, course, `active`/`inactive`/`completed` status, `admin`/`self` source, enrolling actor when applicable, enrollment/completion dates, and timestamps.
@@ -127,6 +132,8 @@ The public schema includes:
 - `submissions`
 - `interest_signups`
 - `admin_audit_log`
+
+Submissions reference externally hosted work. Optional image, video, project, and source URLs plus notes support visual and notes-only assignments; the legacy live URL remains mapped to the project URL for compatibility. At least one deliverable or note is required. Artifact Academy does not create storage buckets or accept file uploads in this phase.
 
 RLS remains enabled on every exposed table. Grants, policies, security-definer helpers, and mutation triggers enforce these invariants:
 

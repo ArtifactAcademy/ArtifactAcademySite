@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Award, Clock3, Layers3 } from 'lucide-react'
 import { ArtifactCard } from '../components/academy/artifact-card'
+import { ArtifactSubmission } from '../components/academy/artifact-submission'
 import { AvailableCourseCard } from '../components/academy/available-course-card'
 import { ArtifactAcademyLogo } from '../components/brand/ArtifactAcademyLogo'
 import { ContinueLearningCard } from '../components/academy/continue-learning-card'
@@ -68,6 +69,7 @@ export function ComponentGalleryPage() {
       <GallerySection title="Rows, stats, and artifacts"><div className="grid gap-5 md:grid-cols-3"><div className="rounded-card border border-border bg-card p-3 md:col-span-2">{nextLessons.map((lesson) => <LessonRow key={lesson.id} lesson={lesson} />)}</div><StatCard accent="success" helper="of 8 sessions" icon={Award} label="Sessions complete" value="3" />{recentArtifacts.map((artifact) => <ArtifactCard key={artifact.id} artifact={artifact} />)}<StatCard accent="ai" helper="this week" icon={Clock3} label="Learning time" value="4h 20m" /><StatCard accent="clay" helper="component state" icon={Layers3} label="Instructor notes" value="3" /></div></GallerySection>
       <GallerySection title="Guidance and prompt patterns"><div className="grid gap-5 lg:grid-cols-2"><InstructorCallout instructor="Alireza Alampour · Artifact Academy" message="Bring your component library draft to the next instructor-led session for review." /><PromptBlock title="AI critique prompt" prompt={'Review this interface for hierarchy, interaction clarity, and accessibility.\nReturn three specific improvements.'} /></div></GallerySection>
       <GallerySection title="Interactive lab"><InteractiveLabBlock block={{ id: 'gallery-context-lab', type: 'interactive-lab', lab: 'context-window-packing', config: contextWindowPackingLab }} onComplete={previewAction} /></GallerySection>
+      <GallerySection title="External artifact submissions"><div className="grid gap-5 xl:grid-cols-2"><ArtifactSubmission assignment={{ title: 'Visual campaign artifact', description: 'Submit externally hosted visual work without uploading files to Artifact Academy.', deliverables: ['An image or video URL', 'A short review note'], submissionFields: [{ id: 'imageUrl' }, { id: 'videoUrl' }, { id: 'projectUrl' }, { id: 'sourceUrl' }, { id: 'note', required: true }] }} onSubmit={previewAsyncAction} submission={undefined} /><ArtifactSubmission assignment={{ title: 'Draft assignment preview', description: 'Administrator preview leaves the assignment read-only.', deliverables: ['A reviewed external deliverable'] }} onSubmit={previewAsyncAction} preview submission={undefined} /></div></GallerySection>
       <GallerySection title="Empty and loading states"><div className="grid gap-5 md:grid-cols-2"><EmptyState actionLabel="Browse lessons" /><LoadingSkeleton /></div><div className="mt-5 max-w-md rounded-card border border-border bg-card p-5"><ProgressBar label="Course progress" showValue value={62} /></div></GallerySection>
     </div>
   )

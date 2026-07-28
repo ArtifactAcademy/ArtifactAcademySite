@@ -66,13 +66,13 @@ export function AdminSubmissionsPage() {
         {result?.items.length === 0 && <p className="p-10 text-center text-sm text-muted">No submissions match these filters.</p>}
         {result && <Pagination onPageChange={setPage} page={result.page} pageSize={result.pageSize} total={result.total} />}
       </Card>
-      {reviewing && <ModalFrame className="max-w-xl" label={`Review ${reviewing.studentName}'s submission`} onClose={() => setReviewing(null)} pending={pending}><p className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">{reviewing.assignmentId}</p><h2 className="mt-2 text-lg font-semibold">Review {reviewing.studentName}'s submission</h2><p className="mt-2 text-sm leading-6 text-muted">{reviewing.note}</p><div className="mt-4 flex flex-wrap gap-3"><SafeSubmissionLink label="Live artifact" url={reviewing.liveUrl} /><SafeSubmissionLink label="Source" url={reviewing.sourceUrl} /></div><label className="mt-5 block text-xs font-semibold">Decision<select className={`${controlClass} mt-2 w-full`} onChange={(event) => setReviewStatus(event.target.value as typeof reviewStatus)} value={reviewStatus}><option value="approved">Approve</option><option value="needs-revision">Request revision</option></select></label><label className="mt-4 block text-xs font-semibold" htmlFor="review-feedback">Feedback</label><textarea className="mt-2 min-h-32 w-full rounded-control border border-border-strong bg-background p-3 text-sm" id="review-feedback" onChange={(event) => setFeedback(event.target.value)} required value={feedback} /><div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button disabled={pending} onClick={() => setReviewing(null)} variant="ghost">Cancel</Button><Button disabled={pending || !feedback.trim()} onClick={() => void saveReview()}>{pending ? 'Saving…' : 'Save review'}</Button></div></ModalFrame>}
+      {reviewing && <ModalFrame className="max-w-xl" label={`Review ${reviewing.studentName}'s submission`} onClose={() => setReviewing(null)} pending={pending}><p className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">{reviewing.assignmentId}</p><h2 className="mt-2 text-lg font-semibold">Review {reviewing.studentName}'s submission</h2><p className="mt-2 text-sm leading-6 text-muted">{reviewing.note || 'No submission note was provided.'}</p><SubmissionLinks className="mt-4" submission={reviewing} /><label className="mt-5 block text-xs font-semibold">Decision<select className={`${controlClass} mt-2 w-full`} onChange={(event) => setReviewStatus(event.target.value as typeof reviewStatus)} value={reviewStatus}><option value="approved">Approve</option><option value="needs-revision">Request revision</option></select></label><label className="mt-4 block text-xs font-semibold" htmlFor="review-feedback">Feedback</label><textarea className="mt-2 min-h-32 w-full rounded-control border border-border-strong bg-background p-3 text-sm" id="review-feedback" onChange={(event) => setFeedback(event.target.value)} required value={feedback} /><div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button disabled={pending} onClick={() => setReviewing(null)} variant="ghost">Cancel</Button><Button disabled={pending || !feedback.trim()} onClick={() => void saveReview()}>{pending ? 'Saving…' : 'Save review'}</Button></div></ModalFrame>}
     </>
   )
 }
 
 function statusAccent(status: AdminSubmissionStatus) { return status === 'approved' ? 'success' as const : status === 'needs-revision' ? 'warning' as const : 'ai' as const }
-function SubmissionRow({ onReview, submission }: { onReview: (submission: AdminSubmission) => void; submission: AdminSubmission }) { return <tr><td className="px-4 py-3"><p className="font-semibold">{submission.studentName}</p><p className="text-muted">{submission.studentEmail}</p></td><td className="px-4 py-3"><p>{courseDisplayName(submission.courseId)}</p><p className="mt-0.5 font-mono text-[10px] text-subtle">{submission.assignmentId}</p></td><td className="px-4 py-3"><StatusBadge accent={statusAccent(submission.status)}>{humanize(submission.status)}</StatusBadge></td><td className="whitespace-nowrap px-4 py-3 text-muted">{formatAdminDate(submission.submittedAt)}</td><td className="px-4 py-3"><div className="flex gap-2"><SafeSubmissionLink iconOnly label={`Open live artifact for ${submission.studentName}`} url={submission.liveUrl} /><SafeSubmissionLink iconOnly label={`Open source for ${submission.studentName}`} url={submission.sourceUrl} /></div></td><td className="px-4 py-3 text-right"><Button onClick={() => onReview(submission)} size="sm" variant="secondary">Review</Button></td></tr> }
+function SubmissionRow({ onReview, submission }: { onReview: (submission: AdminSubmission) => void; submission: AdminSubmission }) { return <tr><td className="px-4 py-3"><p className="font-semibold">{submission.studentName}</p><p className="text-muted">{submission.studentEmail}</p></td><td className="px-4 py-3"><p>{courseDisplayName(submission.courseId)}</p><p className="mt-0.5 font-mono text-[10px] text-subtle">{submission.assignmentId}</p></td><td className="px-4 py-3"><StatusBadge accent={statusAccent(submission.status)}>{humanize(submission.status)}</StatusBadge></td><td className="whitespace-nowrap px-4 py-3 text-muted">{formatAdminDate(submission.submittedAt)}</td><td className="px-4 py-3"><SubmissionLinks iconOnly submission={submission} /></td><td className="px-4 py-3 text-right"><Button onClick={() => onReview(submission)} size="sm" variant="secondary">Review</Button></td></tr> }
 function SubmissionCard({ onReview, submission }: { onReview: (submission: AdminSubmission) => void; submission: AdminSubmission }) { return <article className="p-4"><div className="flex justify-between gap-3"><div><h2 className="text-sm font-semibold">{submission.studentName}</h2><p className="text-xs text-muted">{courseDisplayName(submission.courseId)} · {submission.assignmentId}</p></div><StatusBadge accent={statusAccent(submission.status)}>{humanize(submission.status)}</StatusBadge></div><p className="mt-3 line-clamp-2 text-xs leading-5 text-muted">{submission.note}</p><div className="mt-4 flex justify-end"><Button onClick={() => onReview(submission)} size="sm" variant="secondary">Review submission</Button></div></article> }
 
 function safeHttpUrl(value: string) {
@@ -86,4 +86,27 @@ function SafeSubmissionLink({ iconOnly = false, label, url }: { iconOnly?: boole
   const safeUrl = safeHttpUrl(url)
   if (!safeUrl) return <span className="text-xs text-error" title="Unsafe or invalid URL">{iconOnly ? 'Invalid' : `${label} unavailable`}</span>
   return <a aria-label={label} className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4" href={safeUrl} rel="noopener noreferrer" target="_blank">{!iconOnly && label}<ExternalLink aria-hidden="true" className="size-3" /></a>
+}
+
+function SubmissionLinks({ className = '', iconOnly = false, submission }: { className?: string; iconOnly?: boolean; submission: AdminSubmission }) {
+  const links = [
+    { label: 'Image', url: submission.imageUrl },
+    { label: 'Video', url: submission.videoUrl },
+    { label: 'Project', url: submission.projectUrl },
+    { label: 'Source', url: submission.sourceUrl },
+  ].filter((link) => link.url)
+
+  if (links.length === 0) return <span className="text-xs text-muted">Notes only</span>
+  return (
+    <div className={`flex flex-wrap gap-3 ${className}`}>
+      {links.map((link) => (
+        <SafeSubmissionLink
+          iconOnly={iconOnly}
+          key={link.label}
+          label={iconOnly ? `Open ${link.label.toLowerCase()} for ${submission.studentName}` : link.label}
+          url={link.url}
+        />
+      ))}
+    </div>
+  )
 }

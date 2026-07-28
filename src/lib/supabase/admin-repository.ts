@@ -407,7 +407,7 @@ export function createSupabaseAdminRepository(): AdminRepository {
     const page = options.page ?? 1
     const pageSize = options.pageSize ?? 20
     const from = (page - 1) * pageSize
-    let query = client.from('submissions').select('id, user_id, course_id, assignment_id, live_url, source_url, note, status, feedback, submitted_at, reviewed_at', { count: 'exact' })
+    let query = client.from('submissions').select('id, user_id, course_id, assignment_id, image_url, video_url, project_url, live_url, source_url, note, status, feedback, submitted_at, reviewed_at', { count: 'exact' })
     if (options.courseId) query = query.eq('course_id', options.courseId)
     if (options.assignmentId) query = query.ilike('assignment_id', `%${options.assignmentId}%`)
     if (options.status) query = query.eq('status', options.status === 'needs-revision' ? 'needs_revision' : options.status)
@@ -511,7 +511,9 @@ function mapAdminSubmission(value: unknown, users: Map<string, AdminUser>): Admi
   const dbStatus = stringValue(item.status, 'submitted')
   return {
     id: stringValue(item.id), userId, courseId: stringValue(item.course_id), assignmentId: stringValue(item.assignment_id),
-    studentName: user?.fullName ?? 'Unnamed student', studentEmail: user?.email ?? '', liveUrl: stringValue(item.live_url), sourceUrl: stringValue(item.source_url), note: stringValue(item.note),
+    studentName: user?.fullName ?? 'Unnamed student', studentEmail: user?.email ?? '',
+    imageUrl: stringValue(item.image_url), videoUrl: stringValue(item.video_url),
+    projectUrl: stringValue(item.project_url, stringValue(item.live_url)), sourceUrl: stringValue(item.source_url), note: stringValue(item.note),
     status: (dbStatus === 'needs_revision' ? 'needs-revision' : dbStatus) as AdminSubmissionStatus,
     feedback: nullableString(item.feedback), submittedAt: stringValue(item.submitted_at), reviewedAt: nullableString(item.reviewed_at),
   }

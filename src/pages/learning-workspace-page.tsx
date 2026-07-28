@@ -86,7 +86,7 @@ export function LearningWorkspacePage() {
         </div>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{item.title}</h1>
         <p className="mt-2 text-sm text-muted">
-          {item.kind === 'assignment' ? 'Project · Live link and source required' : `${item.durationMinutes} min video · Reading · Practice`}
+          {item.kind === 'assignment' ? 'Project · External deliverable submission' : `${item.durationMinutes} min video · Reading · Practice`}
         </p>
       </header>
 

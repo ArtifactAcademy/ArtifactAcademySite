@@ -1,16 +1,45 @@
 import { useState, type FormEvent } from 'react'
 import { Check, Clock3, RotateCcw, Send } from 'lucide-react'
-import type { LearningAssignment, LearningSubmission, SubmissionStatus } from '../../content/types'
+import type {
+  LearningAssignment,
+  LearningSubmission,
+  SubmissionFieldId,
+  SubmissionStatus,
+} from '../../content/types'
 import { cn } from '../../lib/cn'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
+import { FeedbackBanner } from '../ui/feedback-banner'
 import { StatusBadge } from '../ui/status-badge'
 
 interface ArtifactSubmissionProps {
   assignment: LearningAssignment
   submission: LearningSubmission | undefined
   onSubmit: (submission: LearningSubmission) => Promise<void>
+  preview?: boolean
   submitting?: boolean
+}
+
+const defaultSubmissionFields = [
+  { id: 'projectUrl', required: true },
+  { id: 'sourceUrl', required: true },
+  { id: 'note', required: true },
+] as const
+
+const fieldPresentation: Record<SubmissionFieldId, {
+  input: 'url' | 'textarea'
+  label: string
+  placeholder: string
+}> = {
+  imageUrl: { input: 'url', label: 'Image URL', placeholder: 'https://' },
+  videoUrl: { input: 'url', label: 'Video URL', placeholder: 'https://' },
+  projectUrl: { input: 'url', label: 'Live artifact URL', placeholder: 'https://' },
+  sourceUrl: { input: 'url', label: 'Source URL', placeholder: 'https://' },
+  note: { input: 'textarea', label: 'Note for your instructor', placeholder: 'What would you like feedback on?' },
+}
+
+function emptySubmission(status: SubmissionStatus = 'submitted'): LearningSubmission {
+  return { status, imageUrl: '', videoUrl: '', projectUrl: '', sourceUrl: '', note: '' }
 }
 
 const stateCopy: Record<SubmissionStatus, { heading: string; description: string }> = {
@@ -28,19 +57,28 @@ const stateCopy: Record<SubmissionStatus, { heading: string; description: string
   },
 }
 
-export function ArtifactSubmission({ assignment, submission, onSubmit, submitting = false }: ArtifactSubmissionProps) {
-  const [liveUrl, setLiveUrl] = useState(submission?.liveUrl ?? '')
-  const [sourceUrl, setSourceUrl] = useState(submission?.sourceUrl ?? '')
-  const [note, setNote] = useState(submission?.note ?? '')
+export function ArtifactSubmission({ assignment, submission, onSubmit, preview = false, submitting = false }: ArtifactSubmissionProps) {
+  const [draft, setDraft] = useState<LearningSubmission>(submission ?? emptySubmission())
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const submissionFields = assignment.submissionFields ?? defaultSubmissionFields
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await onSubmit({
-      status: 'submitted',
-      liveUrl,
-      sourceUrl,
-      note,
-    })
+    const nextSubmission = {
+      ...draft,
+      status: 'submitted' as const,
+      imageUrl: draft.imageUrl.trim(),
+      videoUrl: draft.videoUrl.trim(),
+      projectUrl: draft.projectUrl.trim(),
+      sourceUrl: draft.sourceUrl.trim(),
+      note: draft.note.trim(),
+    }
+    if (!submissionFields.some((field) => nextSubmission[field.id])) {
+      setValidationError('Add at least one external deliverable or note before submitting.')
+      return
+    }
+    setValidationError(null)
+    await onSubmit(nextSubmission)
   }
 
   const canEdit = !submission || submission.status === 'needs-revision'
@@ -63,44 +101,25 @@ export function ArtifactSubmission({ assignment, submission, onSubmit, submittin
 
       {submission && <SubmissionState submission={submission} />}
 
-      {canEdit && (
+      {preview && (
+        <FeedbackBanner tone="info">
+          Preview mode is read-only. Submission fields are shown only after an assignment brief is authored, and nothing entered here can create a student submission.
+        </FeedbackBanner>
+      )}
+
+      {canEdit && !preview && (
         <Card className="p-5">
           <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
-            <div>
-              <label className="text-xs font-semibold" htmlFor="artifact-live-url">Live artifact URL</label>
-              <input
-                className="mt-2 h-10 w-full rounded-control border border-border-strong bg-background px-3 text-sm text-foreground placeholder:text-subtle"
-                id="artifact-live-url"
-                onChange={(event) => setLiveUrl(event.target.value)}
-                placeholder="https://"
-                required
-                type="url"
-                value={liveUrl}
+            {submissionFields.map((field) => (
+              <SubmissionField
+                fieldId={field.id}
+                key={field.id}
+                onChange={(value) => setDraft((current) => ({ ...current, [field.id]: value }))}
+                required={field.required ?? false}
+                value={draft[field.id]}
               />
-            </div>
-            <div>
-              <label className="text-xs font-semibold" htmlFor="artifact-source-url">Source URL</label>
-              <input
-                className="mt-2 h-10 w-full rounded-control border border-border-strong bg-background px-3 text-sm text-foreground placeholder:text-subtle"
-                id="artifact-source-url"
-                onChange={(event) => setSourceUrl(event.target.value)}
-                placeholder="https://github.com/"
-                required
-                type="url"
-                value={sourceUrl}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold" htmlFor="artifact-note">Note for your instructor</label>
-              <textarea
-                className="mt-2 min-h-28 w-full resize-y rounded-control border border-border-strong bg-background px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-subtle"
-                id="artifact-note"
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="What would you like feedback on?"
-                required
-                value={note}
-              />
-            </div>
+            ))}
+            {validationError && <FeedbackBanner tone="error">{validationError}</FeedbackBanner>}
             <Button className="w-full sm:w-auto" disabled={submitting} type="submit">
               {submission?.status === 'needs-revision' ? <RotateCcw aria-hidden="true" className="size-4" /> : <Send aria-hidden="true" className="size-4" />}
               {submitting ? 'Submitting…' : submission?.status === 'needs-revision' ? 'Resubmit artifact' : 'Submit artifact'}
@@ -109,6 +128,49 @@ export function ArtifactSubmission({ assignment, submission, onSubmit, submittin
         </Card>
       )}
     </section>
+  )
+}
+
+function SubmissionField({
+  fieldId,
+  onChange,
+  required = false,
+  value,
+}: {
+  fieldId: SubmissionFieldId
+  onChange: (value: string) => void
+  required?: boolean
+  value: string
+}) {
+  const presentation = fieldPresentation[fieldId]
+  const inputId = `artifact-${fieldId.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+
+  return (
+    <div>
+      <label className="text-xs font-semibold" htmlFor={inputId}>
+        {presentation.label}{!required && <span className="ml-1 font-normal text-subtle">Optional</span>}
+      </label>
+      {presentation.input === 'textarea' ? (
+        <textarea
+          className="mt-2 min-h-28 w-full resize-y rounded-control border border-border-strong bg-background px-3 py-2.5 text-sm leading-6 text-foreground placeholder:text-subtle"
+          id={inputId}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={presentation.placeholder}
+          required={required}
+          value={value}
+        />
+      ) : (
+        <input
+          className="mt-2 h-10 w-full rounded-control border border-border-strong bg-background px-3 text-sm text-foreground placeholder:text-subtle"
+          id={inputId}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={presentation.placeholder}
+          required={required}
+          type="url"
+          value={value}
+        />
+      )}
+    </div>
   )
 }
 

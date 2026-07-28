@@ -113,7 +113,13 @@ function CourseEnrollmentGuard({ courseId }: { courseId: string }) {
       },
       async submitAssignment(itemId, submission: LearningSubmission) {
         await runAction(`submit:${itemId}`, async () => {
-          const saved = await learning.submitArtifact(entry.id, itemId, { liveUrl: submission.liveUrl, sourceUrl: submission.sourceUrl, note: submission.note })
+          const saved = await learning.submitArtifact(entry.id, itemId, {
+            imageUrl: submission.imageUrl,
+            videoUrl: submission.videoUrl,
+            projectUrl: submission.projectUrl,
+            sourceUrl: submission.sourceUrl,
+            note: submission.note,
+          })
           setLoaded((current) => current ? ({ ...current, state: { ...current.state, submissions: { ...current.state.submissions, [itemId]: saved } } }) : current)
         })
       },

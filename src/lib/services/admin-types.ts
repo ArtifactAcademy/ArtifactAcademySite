@@ -73,7 +73,9 @@ export interface AdminSubmission {
   assignmentId: string
   studentName: string
   studentEmail: string
-  liveUrl: string
+  imageUrl: string
+  videoUrl: string
+  projectUrl: string
   sourceUrl: string
   note: string
   status: AdminSubmissionStatus

@@ -13,5 +13,6 @@ export function humanize(value: string) {
 }
 
 export function courseDisplayName(courseId: string) {
-  return courseId === 'ai-creator-bootcamp' ? 'AI Creator Bootcamp' : humanize(courseId)
+  return getCourseRegistryEntry(courseId)?.title ?? humanize(courseId)
 }
+import { getCourseRegistryEntry } from '../content/course-registry'

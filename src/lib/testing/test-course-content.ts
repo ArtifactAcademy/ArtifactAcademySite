@@ -39,7 +39,14 @@ const session: LearningSession = {
         assignment: {
           title: 'Workflow field guide',
           description: 'Publish a short guide to the workflow you designed.',
-          deliverables: ['A live guide URL', 'A source URL'],
+          deliverables: ['An externally hosted image or video', 'A project or source URL when available', 'A short review note'],
+          submissionFields: [
+            { id: 'imageUrl' },
+            { id: 'videoUrl' },
+            { id: 'projectUrl' },
+            { id: 'sourceUrl' },
+            { id: 'note', required: true },
+          ],
         },
       }],
     },

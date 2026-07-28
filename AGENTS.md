@@ -8,7 +8,7 @@ Before UI work, read `docs/design-system.md`. Before changing routes, authorizat
 - Keep the student home restrained and course-focused. Avoid generic analytics dashboards, excessive KPI cards, gamification noise, fake feeds, and competing primary actions.
 - Keep the learning shell focused. Student-home or admin navigation must not crowd the lesson workspace.
 - Treat the admin application as a separate, role-aware, route-lazy shell with denser information design and responsive table/card patterns.
-- Keep AI Creator Bootcamp in eight typed session modules, each with exactly two lessons and one artifact assignment. Course lesson bodies stay version-controlled in the repository.
+- Keep each AI Creator Bootcamp course identity in eight typed session modules, each with exactly two lessons and one artifact assignment. Preserve the original course and item IDs; keep the versioned 2.0 successor independent. Course lesson bodies stay version-controlled in the repository.
 - Route content access through the typed `courseRegistry`; do not put student state in content fixtures or lesson markup in route pages.
 - Do not add a database-backed lesson CMS, payments, applications, arbitrary design tokens, or Three.js.
 - Interactive labs use the reusable lab boundary, deterministic local state, an `onComplete` event, and mouse, touch, and keyboard controls.

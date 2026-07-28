@@ -2,7 +2,7 @@
 
 Artifact Academy is a multi-course learning product built around a focused lesson workspace. Public registration creates an account; course enrollment is a separate access decision. Students can be enrolled in zero, one, or several courses, while administrators manage users, access configuration, enrollments, and review operations through a secured console.
 
-AI Creator Bootcamp remains the flagship course. Its eight sessions, lesson bodies, labs, and assignments stay typed and version-controlled in this repository—Supabase stores access configuration and student state, not curriculum content. AI Ad Studio contains its approved `0.2.0` typed curriculum and remains a draft, administrator-enrolled course until it is explicitly published.
+AI Creator Bootcamp remains the flagship course. The original `ai-creator-bootcamp` course stays published at content version `1.0.0` so its student history and stable item IDs remain intact. The approved `2.0.0` curriculum is registered independently as `ai-creator-bootcamp-v2` and remains draft-only with administrator enrollment. Both versions keep eight typed session modules in this repository—Supabase stores access configuration and student state, not curriculum content. AI Ad Studio contains its approved `0.2.0` typed curriculum and also remains a draft, administrator-enrolled course until it is explicitly published.
 
 ## Stack
 
@@ -81,7 +81,7 @@ An account may have no enrollments. AI Creator Bootcamp initially uses `admin` e
 
 ## Content, services, and persistence
 
-`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. AI Creator Bootcamp content remains under `src/content/ai-creator-bootcamp`, with exactly two lessons and one artifact assignment in each of eight sessions. AI Ad Studio architecture and authoring constraints live under `docs/courses/ai-ad-studio`; its typed `0.2.0` curriculum preserves the same session shape while remaining draft-only.
+`src/content/course-registry.ts` maps database course IDs to presentation metadata, route metadata, artwork, and typed content loaders. The production-history-preserving original remains under `src/content/ai-creator-bootcamp`; the approved successor lives under `src/content/ai-creator-bootcamp-v2`. Each has exactly two lessons and one artifact assignment in each of eight sessions. The shared Context Window Packing Lab configuration lives under `src/content/shared` while each course retains an independent persisted lab block ID. AI Creator Bootcamp 2.0 architecture, curriculum, content guidance, changelog, and instructor dependency checklist live under `docs/courses/ai-creator-bootcamp-v2`. AI Ad Studio architecture and authoring constraints live under `docs/courses/ai-ad-studio`; its typed `0.2.0` curriculum preserves the same session shape while remaining draft-only.
 
 Components consume mapped application types through service interfaces:
 

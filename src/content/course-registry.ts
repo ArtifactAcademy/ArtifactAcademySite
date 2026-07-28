@@ -39,6 +39,24 @@ export const productionCourseRegistry = {
       return learningCourse
     },
   },
+  'ai-creator-bootcamp-v2': {
+    id: 'ai-creator-bootcamp-v2',
+    title: 'AI Creator Bootcamp',
+    shortDescription: 'Learn prompting, context management, Claude Artifacts, Claude Code and GitHub by building and publishing a personal portfolio.',
+    artwork: {
+      accent: 'ai',
+      eyebrow: 'Eight-session flagship course',
+      motif: 'constellation',
+    },
+    route: {
+      appPath: '/app/courses/ai-creator-bootcamp-v2',
+      learningPath: '/learn/ai-creator-bootcamp-v2',
+    },
+    async loadContent() {
+      const { learningCourse } = await import('./ai-creator-bootcamp-v2/course')
+      return learningCourse
+    },
+  },
   'ai-ad-studio': {
     id: 'ai-ad-studio',
     title: 'AI Ad Studio: Invent a Product, Build Its World, Launch It',
